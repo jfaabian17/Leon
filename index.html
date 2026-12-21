@@ -175,7 +175,7 @@
       </div>
     </section>
 
-    <!-- ===================================================== -->
+   <!-- ===================================================== -->
     <!-- PESTAÑA 3: HISTORIAL GUARDADO EN SUPABASE             -->
     <!-- ===================================================== -->
     <section id="view-historial" class="view">
@@ -183,14 +183,30 @@
         <div class="card-head">
           <div>
             <h2>Historial anual guardado en Supabase</h2>
-            <p class="muted">Registro permanente de los números asignados a cada persona en cada año. Puedes volver a descargar el Excel exacto de cualquier año.</p>
+            <p class="muted">Registro permanente de los números asignados y los recibos entregados por cada persona en cada año.</p>
           </div>
           <div class="inline-controls">
             <select id="filtroAnioListado">
               <option value="ALL">Todos los años</option>
             </select>
-            <button id="btnExportarAnioListado" class="btn btn-primary btn-sm">Excel del año</button>
+            <button id="btnExportarAnioListado" class="btn btn-primary btn-sm">Excel recibos</button>
+            <button id="btnExportarContableHistorial" class="btn btn-green btn-sm">Planilla contable</button>
             <button id="btnRecargarListado" class="btn btn-dark btn-sm">Actualizar</button>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">Recibos entregados</span>
+            <strong id="histStatEntregados" class="text-green">0 / 0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Pendientes</span>
+            <strong id="histStatPendientes">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Recaudo estimado</span>
+            <strong id="histStatRecaudo" class="text-green">$ 0</strong>
           </div>
         </div>
 
@@ -203,6 +219,8 @@
                 <th>Desde</th>
                 <th>Hasta</th>
                 <th>Recibos</th>
+                <th>Entregados</th>
+                <th>Recaudo</th>
                 <th class="text-right">Descargar</th>
               </tr>
             </thead>
@@ -309,6 +327,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="leon.js"></script>
+  <script src="leon.js?v=3"></script>
 </body>
 </html>

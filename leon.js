@@ -41,7 +41,8 @@ const state = {
   historialCompleto: [],      // Filas de asignaciones_anuales
   asignacionesAnioActual: [], // Plan calculado o cargado para el año en Recibos
   contableAnio: 2026,
-  contableMapa: new Map(),    // key: `${participante_id}-${mes}` -> boolean
+  contableMapa: new Map(),    // key: `${participante_id}-${mes}` -> boolean (año abierto en Contable)
+  contableHistorial: [],      // Todas las entregas (entregado = true) de todos los años
 };
 
 const dom = {
@@ -71,7 +72,11 @@ const dom = {
 
   filtroAnioListado: document.getElementById('filtroAnioListado'),
   btnExportarAnioListado: document.getElementById('btnExportarAnioListado'),
+  btnExportarContableHistorial: document.getElementById('btnExportarContableHistorial'),
   btnRecargarListado: document.getElementById('btnRecargarListado'),
+  histStatEntregados: document.getElementById('histStatEntregados'),
+  histStatPendientes: document.getElementById('histStatPendientes'),
+  histStatRecaudo: document.getElementById('histStatRecaudo'),
   tbodyHistorial: document.getElementById('tbodyHistorial'),
 
   countParticipantes: document.getElementById('countParticipantes'),
@@ -160,7 +165,7 @@ async function cargarTodoDesdeSupabase() {
     dom.dbStatus.textContent = 'Cargando...';
     dom.dbStatus.className = 'status-pill status-warn';
 
-    const [resConfig, resPart, resHist] = await Promise.all([
+    const [resConfig, resPart, resHist, resContAll] = await Promise.all([
       db.from('configuracion').select('*').eq('id', 1).maybeSingle(),
       db
         .from('participantes')
@@ -172,6 +177,10 @@ async function cargarTodoDesdeSupabase() {
         .select('id, participante_id, anio, numero_inicio, numero_fin, creado_en, participantes(nombre)')
         .order('anio', { ascending: false })
         .order('numero_inicio', { ascending: true }),
+      db
+        .from('registro_contable')
+        .select('participante_id, anio, mes, entregado')
+        .eq('entregado', true),
     ]);
 
     if (resConfig.error) throw resConfig.error;
@@ -196,14 +205,16 @@ async function cargarTodoDesdeSupabase() {
       numero_fin: row.numero_fin,
     }));
 
+    state.contableHistorial = resContAll.error ? [] : (resContAll.data || []);
+
     dom.dbStatus.textContent = 'Supabase conectado';
     dom.dbStatus.className = 'status-pill status-ok';
 
     rellenarFormularioConfig();
     recalcularAnioSeleccionado();
+    sincronizarMapaContable(parseInt(dom.inputAnioContable.value, 10) || 2026);
     renderFiltroAnios();
     renderTablaHistorial();
-    await cargarRegistroContable(parseInt(dom.inputAnioContable.value, 10) || 2026);
   } catch (err) {
     console.error(err);
     dom.dbStatus.textContent = 'Error Supabase';
@@ -213,7 +224,7 @@ async function cargarTodoDesdeSupabase() {
 }
 
 // ============================================================================
-// 7. CÁLCULO DE NUMERACIÓN ANUAL (CONTIUACIÓN AUTOMÁTICA ENTRE AÑOS)
+// 7. CÁLCULO DE NUMERACIÓN ANUAL (CONTINUACIÓN AUTOMÁTICA ENTRE AÑOS)
 // ============================================================================
 function recalcularAnioSeleccionado() {
   const anio = parseInt(dom.inputAnio.value, 10) || 2026;
@@ -231,7 +242,6 @@ function recalcularAnioSeleccionado() {
   } else if (anio === state.config.anio_base) {
     siguienteLibre = 1;
   } else {
-    // Continuar desde el último número guardado de años anteriores
     const anteriores = state.historialCompleto.filter((h) => h.anio < anio);
     if (anteriores.length > 0) {
       siguienteLibre = Math.max(...anteriores.map((g) => g.numero_fin)) + 1;
@@ -305,7 +315,6 @@ function recalcularAnioSeleccionado() {
 // 8. REGISTRO CONTABLE (CONTADOR DE RECIBOS ENTREGADOS)
 // ============================================================================
 function obtenerParticipantesContable(anio) {
-  // Si el año tiene asignaciones guardadas, respetar exactamente los participantes de ese año
   const guardados = state.historialCompleto
     .filter((h) => h.anio === anio)
     .sort((a, b) => a.numero_inicio - b.numero_inicio);
@@ -325,27 +334,13 @@ function obtenerParticipantesContable(anio) {
   }));
 }
 
-async function cargarRegistroContable(anio) {
-  if (!db) return;
+function sincronizarMapaContable(anio) {
   state.contableAnio = anio;
   dom.contableTitulo.textContent = `Registro Contable de Agualeón ${anio}`;
-
-  const { data, error } = await db
-    .from('registro_contable')
-    .select('participante_id, mes, entregado')
-    .eq('anio', anio);
-
-  if (error) {
-    console.error(error);
-    showToast(`Falta tabla registro_contable en Supabase. Ejecuta el SQL.`, 'error');
-    state.contableMapa = new Map();
-    renderTablaContable();
-    return;
-  }
-
   state.contableMapa = new Map();
-  (data || []).forEach((row) => {
-    if (row.entregado) {
+
+  state.contableHistorial.forEach((row) => {
+    if (row.anio === anio && row.entregado) {
       state.contableMapa.set(`${row.participante_id}-${row.mes}`, true);
     }
   });
@@ -417,10 +412,19 @@ dom.tbodyContable.addEventListener('click', async (e) => {
   const key = `${pid}-${mes}`;
   const nuevoValor = !(state.contableMapa.get(key) === true);
 
-  // Actualización optimista inmediata
-  if (nuevoValor) state.contableMapa.set(key, true);
-  else state.contableMapa.delete(key);
+  // Actualización optimista inmediata en Contable e Historial Anual
+  if (nuevoValor) {
+    state.contableMapa.set(key, true);
+    state.contableHistorial.push({ participante_id: pid, anio, mes, entregado: true });
+  } else {
+    state.contableMapa.delete(key);
+    state.contableHistorial = state.contableHistorial.filter(
+      (c) => !(c.participante_id === pid && c.anio === anio && c.mes === mes)
+    );
+  }
   renderTablaContable();
+  renderFiltroAnios();
+  renderTablaHistorial();
 
   const { error } = await db
     .from('registro_contable')
@@ -436,10 +440,18 @@ dom.tbodyContable.addEventListener('click', async (e) => {
     );
 
   if (error) {
-    // Revertir si falló
-    if (nuevoValor) state.contableMapa.delete(key);
-    else state.contableMapa.set(key, true);
+    if (nuevoValor) {
+      state.contableMapa.delete(key);
+      state.contableHistorial = state.contableHistorial.filter(
+        (c) => !(c.participante_id === pid && c.anio === anio && c.mes === mes)
+      );
+    } else {
+      state.contableMapa.set(key, true);
+      state.contableHistorial.push({ participante_id: pid, anio, mes, entregado: true });
+    }
     renderTablaContable();
+    renderFiltroAnios();
+    renderTablaHistorial();
     showToast(`Error al guardar marca: ${error.message}`, 'error');
   }
 });
@@ -607,9 +619,57 @@ function renderTablaParticipantes() {
     .join('');
 }
 
+function obtenerFilasHistorialCombinado() {
+  const mapaOrden = new Map(state.todosParticipantes.map((p) => [p.id, p]));
+  const filas = state.historialCompleto.map((h) => ({
+    ...h,
+    orden: mapaOrden.get(h.participante_id)?.orden ?? 9999,
+    tieneAsignacion: true,
+  }));
+
+  const existentes = new Set(filas.map((f) => `${f.anio}-${f.participante_id}`));
+
+  // Incluir años que ya tienen marcas en Registro Contable aunque no se hayan guardado recibos aún
+  const aniosSoloContable = [
+    ...new Set(state.contableHistorial.map((c) => c.anio)),
+  ].filter((anio) => !state.historialCompleto.some((h) => h.anio === anio));
+
+  for (const anio of aniosSoloContable) {
+    for (const p of state.participantesActivos) {
+      const key = `${anio}-${p.id}`;
+      if (!existentes.has(key)) {
+        existentes.add(key);
+        filas.push({
+          id: null,
+          participante_id: p.id,
+          nombre: p.nombre,
+          anio,
+          numero_inicio: null,
+          numero_fin: null,
+          orden: p.orden ?? 9999,
+          tieneAsignacion: false,
+        });
+      }
+    }
+  }
+
+  return filas.sort((a, b) => {
+    if (b.anio !== a.anio) return b.anio - a.anio;
+    if (a.numero_inicio !== null && b.numero_inicio !== null) {
+      return a.numero_inicio - b.numero_inicio;
+    }
+    return a.orden - b.orden;
+  });
+}
+
 function renderFiltroAnios() {
   const actual = dom.filtroAnioListado.value || 'ALL';
-  const anios = [...new Set(state.historialCompleto.map((h) => h.anio))].sort((a, b) => b - a);
+  const anios = [
+    ...new Set([
+      ...state.historialCompleto.map((h) => h.anio),
+      ...state.contableHistorial.map((c) => c.anio),
+    ]),
+  ].sort((a, b) => b - a);
 
   dom.filtroAnioListado.innerHTML =
     '<option value="ALL">Todos los años</option>' +
@@ -622,34 +682,78 @@ function renderFiltroAnios() {
 
 function renderTablaHistorial() {
   const filtro = dom.filtroAnioListado.value;
+  const todas = obtenerFilasHistorialCombinado();
   const lista =
     filtro === 'ALL'
-      ? state.historialCompleto
-      : state.historialCompleto.filter((h) => String(h.anio) === String(filtro));
+      ? todas
+      : todas.filter((h) => String(h.anio) === String(filtro));
+
+  // Contar entregas por (anio-participante_id)
+  const conteoEntregas = new Map();
+  for (const c of state.contableHistorial) {
+    if (!c.entregado) continue;
+    const key = `${c.anio}-${c.participante_id}`;
+    conteoEntregas.set(key, (conteoEntregas.get(key) || 0) + 1);
+  }
+
+  const valorUnitario = parseValorNumerico(state.config.valor_numero);
+  let sumEntregados = 0;
+  let sumPosibles = 0;
 
   if (lista.length === 0) {
     dom.tbodyHistorial.innerHTML =
-      '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:18px;">Aún no hay asignaciones guardadas en Supabase.</td></tr>';
+      '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:18px;">Aún no hay registros guardados en Supabase.</td></tr>';
+    if (dom.histStatEntregados) dom.histStatEntregados.textContent = '0 / 0';
+    if (dom.histStatPendientes) dom.histStatPendientes.textContent = '0';
+    if (dom.histStatRecaudo) dom.histStatRecaudo.textContent = '$ 0';
     return;
   }
 
   dom.tbodyHistorial.innerHTML = lista
     .map((item) => {
-      const total = item.numero_fin - item.numero_inicio + 1;
+      const total = item.tieneAsignacion ? item.numero_fin - item.numero_inicio + 1 : 12;
+      const entregados = conteoEntregas.get(`${item.anio}-${item.participante_id}`) || 0;
+      const recaudo = entregados * valorUnitario;
+      sumEntregados += entregados;
+      sumPosibles += total;
+
+      const badgeClass =
+        entregados >= total
+          ? 'status-ok'
+          : entregados > 0
+          ? 'status-warn'
+          : 'status-neutral';
+
       return `
         <tr>
           <td><strong>${item.anio}</strong></td>
           <td>${escapeHtml(item.nombre)}</td>
-          <td class="mono">${padNumber(item.numero_inicio)}</td>
-          <td class="mono">${padNumber(item.numero_fin)}</td>
+          <td class="mono">${item.tieneAsignacion ? padNumber(item.numero_inicio) : '—'}</td>
+          <td class="mono">${item.tieneAsignacion ? padNumber(item.numero_fin) : '—'}</td>
           <td>${total}</td>
+          <td><span class="status-pill ${badgeClass}">${entregados}/${total}</span></td>
+          <td class="mono ${entregados > 0 ? 'text-green' : 'muted'}">${formatCOP(recaudo)}</td>
           <td class="text-right">
-            <button class="btn btn-dark btn-sm" onclick="exportarDesdeHistorial(${item.id})">Excel</button>
+            ${
+              item.tieneAsignacion
+                ? `<button class="btn btn-dark btn-sm" onclick="exportarDesdeHistorial(${item.id})">Excel</button>`
+                : '<span class="muted">Sin asignar</span>'
+            }
           </td>
         </tr>
       `;
     })
     .join('');
+
+  if (dom.histStatEntregados) {
+    dom.histStatEntregados.textContent = `${sumEntregados} / ${sumPosibles}`;
+  }
+  if (dom.histStatPendientes) {
+    dom.histStatPendientes.textContent = `${Math.max(0, sumPosibles - sumEntregados)}`;
+  }
+  if (dom.histStatRecaudo) {
+    dom.histStatRecaudo.textContent = formatCOP(sumEntregados * valorUnitario);
+  }
 }
 
 function renderSelectorPreview() {
@@ -936,13 +1040,19 @@ async function exportarExcelRecibos(asignaciones, nombreArchivo) {
 // ============================================================================
 // 12. EXPORTAR EXCEL 2: PLANILLA REGISTRO CONTABLE (HORIZONTAL, 1 HOJA)
 // ============================================================================
-async function exportarExcelContable(conMarcas) {
-  const anio = state.contableAnio;
+async function exportarExcelContable(conMarcas, anioObjetivo = null) {
+  const anio = anioObjetivo || state.contableAnio;
   const lista = obtenerParticipantesContable(anio);
   if (lista.length === 0) {
     showToast('No hay participantes para la planilla.', 'error');
     return;
   }
+
+  const marcasAnio = new Set(
+    state.contableHistorial
+      .filter((c) => c.anio === anio && c.entregado)
+      .map((c) => `${c.participante_id}-${c.mes}`)
+  );
 
   const fontName = 'Times New Roman';
   const black = { argb: 'FF000000' };
@@ -968,7 +1078,6 @@ async function exportarExcelContable(conMarcas) {
     },
   });
 
-  // 14 columnas: A(#), B(Nombre), C..N (Ene..Dic)
   const widths = [5, 28, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5];
   widths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
 
@@ -1019,7 +1128,7 @@ async function exportarExcelContable(conMarcas) {
 
     for (let m = 0; m < 12; m++) {
       const cMes = ws.getCell(r, 3 + m);
-      const marcado = conMarcas && state.contableMapa.get(`${p.id}-${m + 1}`) === true;
+      const marcado = conMarcas && marcasAnio.has(`${p.id}-${m + 1}`);
       if (marcado) totalesMes[m]++;
       cMes.value = marcado ? '✓' : '';
       cMes.font = { name: fontName, size: 12, bold: true, color: black };
@@ -1080,7 +1189,7 @@ dom.btnGuardarConfig.addEventListener('click', guardarConfiguracion);
 
 dom.inputAnioContable.addEventListener('change', () => {
   const anio = parseInt(dom.inputAnioContable.value, 10) || 2026;
-  cargarRegistroContable(anio);
+  sincronizarMapaContable(anio);
 });
 
 dom.btnExcelContableBlanco.addEventListener('click', () => exportarExcelContable(false));
@@ -1127,10 +1236,22 @@ dom.btnExportarAnioListado.addEventListener('click', async () => {
     .filter((h) => String(h.anio) === String(filtro))
     .sort((a, b) => a.numero_inicio - b.numero_inicio);
 
-  if (listaAnio.length === 0) return;
+  if (listaAnio.length === 0) {
+    showToast(`El año ${filtro} aún no tiene recibos guardados.`, 'error');
+    return;
+  }
   const minNum = padNumber(listaAnio[0].numero_inicio);
   const maxNum = padNumber(listaAnio[listaAnio.length - 1].numero_fin);
   await exportarExcelRecibos(listaAnio, `Recibos_Agualeon_${filtro}_${minNum}-${maxNum}`);
+});
+
+dom.btnExportarContableHistorial?.addEventListener('click', async () => {
+  const filtro = dom.filtroAnioListado.value;
+  if (filtro === 'ALL') {
+    showToast('Selecciona un año específico en el filtro para descargar su planilla contable.', 'error');
+    return;
+  }
+  await exportarExcelContable(true, Number(filtro));
 });
 
 // Arranque
