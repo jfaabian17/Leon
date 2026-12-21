@@ -905,24 +905,27 @@ async function exportarExcelRecibos(asignaciones, nombreArchivo) {
       ws.getCell(r, 3).border = { ...dottedRight };
     }
 
-    // Encabezado izquierdo (A:C)
+   // Encabezado izquierdo (A:C)
     ws.mergeCells(baseRow + 1, 1, baseRow + 1, 3);
     const lTit1 = ws.getCell(baseRow + 1, 1);
     lTit1.value = cfg.entidad_l1;
     lTit1.font = { name: fontName, size: 10, bold: true, color: black };
     lTit1.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
+    lTit1.border = { ...dottedRight };
 
     ws.mergeCells(baseRow + 2, 1, baseRow + 2, 3);
     const lTit2 = ws.getCell(baseRow + 2, 1);
     lTit2.value = cfg.entidad_l2;
     lTit2.font = { name: fontName, size: 10, bold: true, color: black };
     lTit2.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
+    lTit2.border = { ...dottedRight };
 
     ws.mergeCells(baseRow + 3, 1, baseRow + 3, 3);
     const lNit = ws.getCell(baseRow + 3, 1);
     lNit.value = cfg.nit;
     lNit.font = { name: fontName, size: 10, color: black };
     lNit.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
+    lNit.border = { ...dottedRight };
 
     // Campos izquierdo (A y B)
     const setLeft = (offset, label, value) => {
