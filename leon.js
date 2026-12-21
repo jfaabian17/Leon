@@ -621,19 +621,19 @@ async function exportarExcel(asignaciones, nombreArchivo) {
     ws.mergeCells(baseRow + 1, 1, baseRow + 1, 3);
     const lTit1 = ws.getCell(baseRow + 1, 1);
     lTit1.value = cfg.entidad_l1;
-    lTit1.font = { name: fontName, size: 8.5, bold: true, color: black };
+    lTit1.font = { name: fontName, size: 10, bold: true, color: black };
     lTit1.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
 
     ws.mergeCells(baseRow + 2, 1, baseRow + 2, 3);
     const lTit2 = ws.getCell(baseRow + 2, 1);
     lTit2.value = cfg.entidad_l2;
-    lTit2.font = { name: fontName, size: 8.5, bold: true, color: black };
+    lTit2.font = { name: fontName, size: 10, bold: true, color: black };
     lTit2.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
 
     ws.mergeCells(baseRow + 3, 1, baseRow + 3, 3);
     const lNit = ws.getCell(baseRow + 3, 1);
     lNit.value = cfg.nit;
-    lNit.font = { name: fontName, size: 8.5, color: black };
+    lNit.font = { name: fontName, size: 10, color: black };
     lNit.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
 
     // 3. CAMPOS TALONARIO IZQUIERDO (A y B)
@@ -641,12 +641,12 @@ async function exportarExcel(asignaciones, nombreArchivo) {
       const r = baseRow + offset;
       const lbl = ws.getCell(r, 1);
       lbl.value = label;
-      lbl.font = { name: fontName, size: 9.5, color: black };
-      lbl.alignment = { horizontal: 'left', vertical: 'bottom' };
+      lbl.font = { name: fontName, size: 11.5, color: black };
+      lbl.alignment = { horizontal: 'left', vertical: 'bottom', shrinkToFit: true };
 
       const val = ws.getCell(r, 2);
       val.value = value;
-      val.font = { name: fontName, size: 9.5, color: black };
+      val.font = { name: fontName, size: 11.5, color: black };
       val.alignment = { horizontal: 'left', vertical: 'bottom', shrinkToFit: true };
       val.border = { ...thinBottom };
     };
@@ -659,24 +659,78 @@ async function exportarExcel(asignaciones, nombreArchivo) {
     ws.mergeCells(baseRow + 7, 1, baseRow + 8, 1);
     const lValorLbl = ws.getCell(baseRow + 7, 1);
     lValorLbl.value = 'Valor:';
-    lValorLbl.font = { name: fontName, size: 9.5, color: black };
+    lValorLbl.font = { name: fontName, size: 11.5, color: black };
     lValorLbl.alignment = { horizontal: 'left', vertical: 'middle' };
 
     const lVal1 = ws.getCell(baseRow + 7, 2);
     lVal1.value = cfg.valor_texto;
-    lVal1.font = { name: fontName, size: 9.5, color: black };
+    lVal1.font = { name: fontName, size: 11.5, color: black };
     lVal1.alignment = { horizontal: 'left', vertical: 'bottom', shrinkToFit: true };
     lVal1.border = { ...thinBottom };
 
     const lVal2 = ws.getCell(baseRow + 8, 2);
     lVal2.value = cfg.valor_numero;
-    lVal2.font = { name: fontName, size: 9.5, color: black };
+    lVal2.font = { name: fontName, size: 11.5, color: black };
     lVal2.alignment = { horizontal: 'left', vertical: 'bottom', shrinkToFit: true };
     lVal2.border = { ...thinBottom };
 
     setLeft(9, 'Concepto:', rec.concepto);
     setLeft(10, 'Pagado a:', cfg.pagado_a);
 
+    // 4. ENCABEZADO RECIBO PRINCIPAL DERECHO (D:F)
+    ws.mergeCells(baseRow + 1, 4, baseRow + 1, 6);
+    const rTit1 = ws.getCell(baseRow + 1, 4);
+    rTit1.value = cfg.entidad_l1;
+    rTit1.font = { name: fontName, size: 12.5, bold: true, color: black };
+    rTit1.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
+
+    ws.mergeCells(baseRow + 2, 4, baseRow + 2, 6);
+    const rTit2 = ws.getCell(baseRow + 2, 4);
+    rTit2.value = cfg.entidad_l2;
+    rTit2.font = { name: fontName, size: 12.5, bold: true, color: black };
+    rTit2.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
+
+    ws.mergeCells(baseRow + 3, 4, baseRow + 3, 6);
+    const rNit = ws.getCell(baseRow + 3, 4);
+    rNit.value = cfg.nit;
+    rNit.font = { name: fontName, size: 11.5, color: black };
+    rNit.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
+
+    // 5. CAMPOS RECIBO PRINCIPAL DERECHO (E y F)
+    const setRight = (offset, label, value) => {
+      const r = baseRow + offset;
+      const lbl = ws.getCell(r, 5);
+      lbl.value = label;
+      lbl.font = { name: fontName, size: 13, color: black };
+      lbl.alignment = { horizontal: 'left', vertical: 'bottom', shrinkToFit: true };
+
+      const val = ws.getCell(r, 6);
+      val.value = value;
+      val.font = { name: fontName, size: 13, color: black };
+      val.alignment = { horizontal: 'left', vertical: 'bottom', shrinkToFit: true };
+      val.border = { ...thinBottom };
+    };
+
+    setRight(4, 'Número de Recibo', rec.numero);
+    setRight(5, 'Fecha:', '');
+    setRight(6, 'Usuario', rec.usuario);
+
+    // Valor derecho combinado verticalmente (E+7:E+8 y F+7:F+8)
+    ws.mergeCells(baseRow + 7, 5, baseRow + 8, 5);
+    const rValorLbl = ws.getCell(baseRow + 7, 5);
+    rValorLbl.value = 'Valor:';
+    rValorLbl.font = { name: fontName, size: 13, color: black };
+    rValorLbl.alignment = { horizontal: 'left', vertical: 'bottom' };
+
+    ws.mergeCells(baseRow + 7, 6, baseRow + 8, 6);
+    const rValorVal = ws.getCell(baseRow + 7, 6);
+    rValorVal.value = valorCombinado;
+    rValorVal.font = { name: fontName, size: 13, color: black };
+    rValorVal.alignment = { horizontal: 'left', vertical: 'bottom', shrinkToFit: true };
+    ws.getCell(baseRow + 8, 6).border = { ...thinBottom };
+
+    setRight(9, 'Concepto:', rec.concepto);
+    setRight(10, 'Pagado a:', cfg.pagado_a);
     // 4. ENCABEZADO RECIBO PRINCIPAL DERECHO (D:F)
     ws.mergeCells(baseRow + 1, 4, baseRow + 1, 6);
     const rTit1 = ws.getCell(baseRow + 1, 4);
@@ -840,3 +894,19 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 if (initSupabase()) {
   cargarTodoDesdeSupabase();
 }
+
+document.getElementById('btnExportarAnioListado')?.addEventListener('click', async () => {
+  const filtro = dom.filtroAnioListado.value;
+  if (filtro === 'ALL') {
+    showToast('Selecciona un año en el filtro para descargar su Excel completo.', 'error');
+    return;
+  }
+  const listaAnio = state.historialCompleto
+    .filter((h) => String(h.anio) === String(filtro))
+    .sort((a, b) => a.numero_inicio - b.numero_inicio);
+
+  if (listaAnio.length === 0) return;
+  const minNum = padNumber(listaAnio[0].numero_inicio);
+  const maxNum = padNumber(listaAnio[listaAnio.length - 1].numero_fin);
+  await exportarExcel(listaAnio, `Recibos_Agualeon_${filtro}_${minNum}-${maxNum}`);
+});
