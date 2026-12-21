@@ -1,1702 +1,222 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Generador de Recibos — Agualeón</title>
-  <!-- ExcelJS CDN para generación de archivos .xlsx en el navegador  -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recibos Agualeón — Generador y Registro</title>
+  <link rel="stylesheet" href="leon.css" />
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- ExcelJS para generar el archivo .xlsx -->
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <style>
-    :root {
-      --bg-app: #f1f5f9;
-      --bg-card: #ffffff;
-      --bg-subtle: #f8fafc;
-      --border: #e2e8f0;
-      --border-strong: #cbd5e1;
-      --text-main: #0f172a;
-      --text-muted: #475569;
-      --text-light: #64748b;
-      --primary: #0f4c81;
-      --primary-hover: #0a365c;
-      --primary-soft: #e0f2fe;
-      --accent: #0284c7;
-      --success: #15803d;
-      --success-bg: #dcfce7;
-      --danger: #b91c1c;
-      --danger-bg: #fee2e2;
-      --radius-lg: 14px;
-      --radius-md: 10px;
-      --radius-sm: 7px;
-      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
-      background-color: var(--bg-app);
-      color: var(--text-main);
-      line-height: 1.45;
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
-
-    /* Encabezado superior */
-    .app-header {
-      background: var(--bg-card);
-      border-bottom: 1px solid var(--border);
-      padding: 14px 20px;
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .header-inner {
-      max-width: 1480px;
-      margin: 0 auto;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .brand-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, var(--primary), var(--accent));
-      color: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 800;
-      font-size: 18px;
-      flex-shrink: 0;
-      box-shadow: 0 3px 10px rgba(15, 76, 129, 0.25);
-    }
-
-    .brand h1 {
-      font-size: 1.15rem;
-      font-weight: 700;
-      color: var(--text-main);
-      line-height: 1.2;
-    }
-
-    .brand p {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-
-    .counter-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--primary-soft);
-      color: var(--primary);
-      border: 1px solid #bae6fd;
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 0.88rem;
-      font-weight: 600;
-    }
-
-    .counter-pill strong {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.98rem;
-      background: #ffffff;
-      padding: 2px 8px;
-      border-radius: 6px;
-      border: 1px solid #bae6fd;
-    }
-
-    /* Layout principal de 2 columnas */
-    .app-layout {
-      max-width: 1480px;
-      margin: 0 auto;
-      padding: 20px;
-      display: grid;
-      grid-template-columns: 400px minmax(0, 1fr);
-      gap: 22px;
-      align-items: start;
-    }
-
-    @media (max-width: 1080px) {
-      .app-layout {
-        grid-template-columns: 1fr;
-        padding: 14px;
-      }
-    }
-
-    .sidebar {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    /* Tarjetas */
-    .card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 18px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .card-title {
-      font-size: 0.98rem;
-      font-weight: 700;
-      color: var(--text-main);
-      margin-bottom: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .card-subtitle {
-      font-size: 0.78rem;
-      color: var(--text-light);
-      font-weight: 500;
-    }
-
-    /* Formularios */
-    .form-group {
-      margin-bottom: 13px;
-    }
-
-    .form-row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    label {
-      display: block;
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 5px;
-    }
-
-    input[type="text"],
-    input[type="number"],
-    select {
-      width: 100%;
-      padding: 9px 11px;
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-sm);
-      font-size: 0.92rem;
-      color: var(--text-main);
-      background: #ffffff;
-      transition: border-color 0.15s, box-shadow 0.15s;
-    }
-
-    input[type="text"]:focus,
-    input[type="number"]:focus,
-    select:focus {
-      outline: none;
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
-    }
-
-    .helper-range {
-      margin-top: 6px;
-      font-size: 0.8rem;
-      color: var(--primary);
-      background: var(--bg-subtle);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 5px 9px;
-      font-weight: 600;
-    }
-
-    .checkbox-label {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      cursor: pointer;
-      font-size: 0.84rem;
-      color: var(--text-main);
-      font-weight: 500;
-      margin: 12px 0 14px;
-      user-select: none;
-    }
-
-    .checkbox-label input[type="checkbox"] {
-      width: 17px;
-      height: 17px;
-      accent-color: var(--primary);
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    /* Botones */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 10px 14px;
-      border-radius: var(--radius-sm);
-      border: 1px solid transparent;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background-color 0.15s, border-color 0.15s, transform 0.08s;
-      text-decoration: none;
-      min-height: 40px;
-    }
-
-    .btn:active {
-      transform: translateY(1px);
-    }
-
-    .btn-block {
-      width: 100%;
-    }
-
-    .btn-primary {
-      background: var(--primary);
-      color: #ffffff;
-      box-shadow: 0 2px 6px rgba(15, 76, 129, 0.25);
-    }
-
-    .btn-primary:hover {
-      background: var(--primary-hover);
-    }
-
-    .btn-secondary {
-      background: #ffffff;
-      color: var(--text-main);
-      border-color: var(--border-strong);
-    }
-
-    .btn-secondary:hover {
-      background: var(--bg-subtle);
-    }
-
-    .btn-sm {
-      padding: 6px 10px;
-      font-size: 0.8rem;
-      min-height: 32px;
-    }
-
-    .btn-danger-soft {
-      background: var(--danger-bg);
-      color: var(--danger);
-      border-color: #fecaca;
-    }
-
-    .btn-danger-soft:hover {
-      background: #fecaca;
-    }
-
-    .btn-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-    }
-
-    .btn-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .btn-row > * {
-      flex: 1;
-      min-width: 120px;
-    }
-
-    .inline-input-group {
-      display: flex;
-      gap: 8px;
-      align-items: stretch;
-    }
-
-    .inline-input-group input {
-      flex: 1;
-    }
-
-    .divider {
-      height: 1px;
-      background: var(--border);
-      margin: 14px 0;
-    }
-
-    /* Detalles colapsables (Configuración de Plantilla) */
-    details.card {
-      padding: 0;
-      overflow: hidden;
-    }
-
-    details.card summary {
-      list-style: none;
-      padding: 16px 18px;
-      cursor: pointer;
-      font-weight: 700;
-      font-size: 0.95rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      user-select: none;
-      background: var(--bg-card);
-    }
-
-    details.card summary::-webkit-details-marker {
-      display: none;
-    }
-
-    details.card summary::after {
-      content: "▾";
-      font-size: 1rem;
-      color: var(--text-muted);
-      transition: transform 0.2s;
-    }
-
-    details.card[open] summary::after {
-      transform: rotate(180deg);
-    }
-
-    details.card .details-body {
-      padding: 0 18px 18px;
-      border-top: 1px solid var(--border);
-      padding-top: 14px;
-    }
-
-    /* Historial */
-    .history-list {
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      max-height: 340px;
-      overflow-y: auto;
-      padding-right: 2px;
-    }
-
-    .history-empty {
-      text-align: center;
-      padding: 18px 10px;
-      font-size: 0.84rem;
-      color: var(--text-light);
-      background: var(--bg-subtle);
-      border: 1px dashed var(--border-strong);
-      border-radius: var(--radius-sm);
-    }
-
-    .history-item {
-      border: 1px solid var(--border);
-      background: var(--bg-subtle);
-      border-radius: var(--radius-md);
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-
-    .history-item-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-    }
-
-    .history-user {
-      font-weight: 700;
-      font-size: 0.88rem;
-      color: var(--text-main);
-    }
-
-    .history-meta {
-      font-size: 0.77rem;
-      color: var(--text-muted);
-    }
-
-    .history-range {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--primary);
-      background: var(--primary-soft);
-      padding: 2px 7px;
-      border-radius: 5px;
-      white-space: nowrap;
-    }
-
-    .history-actions {
-      display: flex;
-      gap: 6px;
-    }
-
-    .history-actions .btn {
-      flex: 1;
-    }
-
-    /* Panel derecho: Vista previa en tiempo real */
-    .preview-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      min-width: 0;
-    }
-
-    .preview-banner {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 14px 18px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .preview-banner-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .live-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: #16a34a;
-      box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.18);
-      flex-shrink: 0;
-    }
-
-    .preview-banner h2 {
-      font-size: 0.96rem;
-      font-weight: 700;
-    }
-
-    .preview-banner p {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-    }
-
-    .excel-badge {
-      background: #ecfdf5;
-      color: #065f46;
-      border: 1px solid #a7f3d0;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 700;
-    }
-
-    .pages-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 22px;
-    }
-
-    .page-wrapper {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .page-label-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 4px;
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--text-muted);
-    }
-
-    .page-label-bar span.months-chip {
-      background: #ffffff;
-      border: 1px solid var(--border-strong);
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 0.76rem;
-      color: var(--text-main);
-    }
-
-    /* Hoja física simulada (proporción Carta/A4 vertical) */
-    .print-sheet {
-      background: #ffffff;
-      border: 1px solid var(--border-strong);
-      border-radius: 6px;
-      box-shadow: var(--shadow-md);
-      padding: 14px 16px;
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      font-family: "Times New Roman", Times, Georgia, serif;
-      color: #000000;
-      overflow-x: auto;
-    }
-
-    .receipt-box {
-      display: grid;
-      grid-template-columns: 37% 63%;
-      border-bottom: 1.5px dotted #000000;
-      padding: 6px 0 9px;
-      min-width: 620px;
-    }
-
-    .receipt-stub {
-      border-right: 1.5px dotted #000000;
-      padding: 2px 10px 2px 4px;
-    }
-
-    .receipt-main {
-      padding: 2px 6px 2px 14px;
-    }
-
-    .r-header {
-      text-align: center;
-      margin-bottom: 6px;
-    }
-
-    .r-title-stub {
-      font-size: 11px;
-      font-weight: 700;
-      line-height: 1.22;
-      text-transform: uppercase;
-    }
-
-    .r-nit-stub {
-      font-size: 10.5px;
-      margin-top: 1px;
-    }
-
-    .r-title-main {
-      font-size: 14.5px;
-      font-weight: 700;
-      line-height: 1.22;
-      text-transform: uppercase;
-    }
-
-    .r-nit-main {
-      font-size: 12.5px;
-      margin-top: 1px;
-    }
-
-    .r-table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-
-    .r-table td {
-      padding: 2px 2px 1px;
-      vertical-align: bottom;
-    }
-
-    .r-stub-table td.lbl {
-      width: 45%;
-      font-size: 11px;
-      white-space: nowrap;
-      padding-right: 4px;
-    }
-
-    .r-stub-table td.val {
-      width: 55%;
-      font-size: 11px;
-      border-bottom: 1px solid #000000;
-      min-height: 16px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .r-main-table td.lbl {
-      width: 30%;
-      font-size: 12.5px;
-      white-space: nowrap;
-      padding-right: 6px;
-    }
-
-    .r-main-table td.val {
-      width: 70%;
-      font-size: 12.5px;
-      border-bottom: 1px solid #000000;
-      min-height: 18px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .r-stub-table td.lbl-valor {
-      vertical-align: middle;
-    }
-
-    .r-main-table td.lbl-valor,
-    .r-main-table td.val-valor {
-      vertical-align: bottom;
-      padding-top: 10px;
-    }
-
-    /* Toast notifications */
-    .toast-container {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      z-index: 9999;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      max-width: 360px;
-    }
-
-    .toast {
-      background: #0f172a;
-      color: #ffffff;
-      padding: 11px 15px;
-      border-radius: 10px;
-      font-size: 0.86rem;
-      font-weight: 500;
-      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      animation: toastIn 0.2s ease-out;
-    }
-
-    .toast.success {
-      background: #14532d;
-      border-left: 4px solid #4ade80;
-    }
-
-    .toast.error {
-      background: #7f1d1d;
-      border-left: 4px solid #f87171;
-    }
-
-    .toast.info {
-      background: #0c4a6e;
-      border-left: 4px solid #38bdf8;
-    }
-
-    @keyframes toastIn {
-      from {
-        opacity: 0;
-        transform: translateY(10px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    /* Estilos dedicados de impresión (Imprimir / Guardar PDF) */
-    @media print {
-      @page {
-        size: portrait;
-        margin: 0.2in;
-      }
-
-      body {
-        background: #ffffff !important;
-        margin: 0 !important;
-        padding: 0 !important;
-      }
-
-      .app-header,
-      .sidebar,
-      .preview-banner,
-      .page-label-bar,
-      .toast-container {
-        display: none !important;
-      }
-
-      .app-layout {
-        display: block !important;
-        padding: 0 !important;
-        margin: 0 !important;
-        max-width: none !important;
-      }
-
-      .preview-panel,
-      .pages-stack,
-      .page-wrapper {
-        display: block !important;
-        gap: 0 !important;
-        margin: 0 !important;
-        padding: 0 !important;
-      }
-
-      .page-wrapper {
-        page-break-after: always;
-        break-after: page;
-        height: 100vh;
-      }
-
-      .page-wrapper:last-child {
-        page-break-after: auto;
-        break-after: auto;
-      }
-
-      .print-sheet {
-        border: none !important;
-        box-shadow: none !important;
-        border-radius: 0 !important;
-        padding: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-        display: grid !important;
-        grid-template-rows: repeat(4, 1fr) !important;
-        overflow: visible !important;
-      }
-
-      .receipt-box {
-        min-width: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-        align-content: center;
-      }
-    }
-  </style>
 </head>
 <body>
-  <!-- Encabezado principal -->
-  <header class="app-header">
-    <div class="header-inner">
-      <div class="brand">
-        <div class="brand-icon">A</div>
-        <div>
-          <h1>Generador de Recibos — Agualeón</h1>
-          <p>Corporación de Servicio Acueducto y Alcantarillado Agualeón · Exportador Excel</p>
-        </div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <h1>Acueducto y Alcantarillado Agualeón</h1>
+        <p class="subtitle">Generador de talonarios en Excel y registro anual en Supabase</p>
       </div>
-      <div class="counter-pill">
-        <span>Próximo consecutivo:</span>
-        <strong id="header-next-badge">00049</strong>
+      <div class="status-group">
+        <span id="dbStatus" class="badge badge-warn">Conectando...</span>
       </div>
     </div>
   </header>
 
-  <!-- Contenido principal -->
-  <main class="app-layout">
-    <!-- Columna Izquierda: Controles, Respaldo, Plantilla e Historial -->
-    <aside class="sidebar">
-      <!-- 1. Formulario Principal -->
-      <section class="card">
-        <div class="card-title">
-          <span>Datos del Talonario</span>
-          <span class="card-subtitle">12 meses</span>
-        </div>
+  <main class="container">
+    <!-- Alerta si faltan las credenciales de Supabase -->
+    <div id="configAlert" class="alert hidden">
+      Falta configurar <strong>SUPABASE_URL</strong> y <strong>SUPABASE_ANON_KEY</strong> al inicio de <code>leon.js</code>.
+    </div>
 
-        <form id="receipt-form" novalidate>
-          <div class="form-group">
-            <label for="input-usuario">Nombre del Usuario</label>
-            <input type="text" id="input-usuario" placeholder="Jorge Gonzales" value="Jorge Gonzales" required>
+    <div class="layout-grid">
+      <!-- COLUMNA IZQUIERDA: CONTROLES Y PARTICIPANTES -->
+      <section class="left-col">
+        <!-- Panel de generación por año -->
+        <div class="card">
+          <div class="card-header">
+            <h2>1. Generar año</h2>
+            <span id="yearStateBadge" class="badge badge-neutral">Sin cargar</span>
           </div>
 
-          <div class="form-row-2">
-            <div class="form-group">
-              <label for="input-anio">Año</label>
-              <input type="number" id="input-anio" min="2000" max="2100" value="2026" required>
+          <div class="form-row">
+            <div class="field">
+              <label for="inputAnio">Año a generar</label>
+              <input type="number" id="inputAnio" min="2026" max="2100" value="2027" />
             </div>
-            <div class="form-group">
-              <label for="input-numero">Número inicial de recibo</label>
-              <input type="number" id="input-numero" min="1" max="9999999" value="49" required>
+            <div class="field">
+              <label for="selectPapel">Tamaño de papel</label>
+              <select id="selectPapel">
+                <option value="carta" selected>Carta (8.5 × 11")</option>
+                <option value="a4">A4 (210 × 297 mm)</option>
+              </select>
             </div>
           </div>
 
-          <div class="helper-range" id="range-preview-text">Generará: 00049 al 00060</div>
-
-          <div class="form-group" style="margin-top: 13px;">
-            <label for="select-papel">Tamaño de papel</label>
-            <select id="select-papel">
-              <option value="Letter" selected>Carta (Letter)</option>
-              <option value="A4">A4</option>
-            </select>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">Participantes</span>
+              <strong id="statParticipantes">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Rango de recibos</span>
+              <strong id="statRango">-----</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Total hojas</span>
+              <strong id="statHojas">0</strong>
+            </div>
           </div>
-
-          <label class="checkbox-label">
-            <input type="checkbox" id="check-auto-advance" checked>
-            <span>Avanzar automáticamente +12 al descargar Excel</span>
-          </label>
 
           <div class="btn-stack">
-            <button type="submit" class="btn btn-primary btn-block" id="btn-download-excel">
-              Generar y Descargar Excel (.xlsx)
+            <button id="btnGuardarYExportar" class="btn btn-primary">
+              Guardar año en Supabase y descargar Excel (Todos)
             </button>
-            <button type="button" class="btn btn-secondary btn-block" id="btn-print-pdf">
-              Imprimir / Guardar PDF
+            <div class="btn-row">
+              <button id="btnSoloGuardar" class="btn btn-secondary">
+                Solo guardar en Supabase
+              </button>
+              <button id="btnSoloExportar" class="btn btn-outline">
+                Solo descargar Excel
+              </button>
+            </div>
+          </div>
+          <p class="hint">
+            Cada persona genera 12 recibos en 3 hojas de 4 recibos intercalados:
+            <strong>Hoja 1</strong> (Ene, Abr, Jul, Oct), <strong>Hoja 2</strong> (Feb, May, Ago, Nov), <strong>Hoja 3</strong> (Mar, Jun, Sep, Dic).
+          </p>
+        </div>
+
+        <!-- Configuración editable de la plantilla -->
+        <details class="card collapsible">
+          <summary>2. Configuración del recibo (valor, cobrador, NIT)</summary>
+          <div class="collapsible-body">
+            <div class="field">
+              <label for="cfgEntidad1">Entidad (Línea 1)</label>
+              <input type="text" id="cfgEntidad1" />
+            </div>
+            <div class="field">
+              <label for="cfgEntidad2">Entidad (Línea 2)</label>
+              <input type="text" id="cfgEntidad2" />
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="cfgNit">NIT</label>
+                <input type="text" id="cfgNit" />
+              </div>
+              <div class="field">
+                <label for="cfgDigitos">Dígitos recibo</label>
+                <input type="number" id="cfgDigitos" min="3" max="8" value="5" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="cfgValorTexto">Valor en letras</label>
+                <input type="text" id="cfgValorTexto" />
+              </div>
+              <div class="field">
+                <label for="cfgValorNumero">Valor en número</label>
+                <input type="text" id="cfgValorNumero" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="cfgPagadoA">Pagado a</label>
+              <input type="text" id="cfgPagadoA" />
+            </div>
+            <button id="btnGuardarConfig" class="btn btn-secondary btn-sm">
+              Guardar configuración en Supabase
             </button>
           </div>
-        </form>
+        </details>
+
+        <!-- Gestión de participantes -->
+        <div class="card">
+          <div class="card-header">
+            <h2>3. Participantes (A–Z)</h2>
+            <span id="countParticipantes" class="badge badge-neutral">0 activos</span>
+          </div>
+
+          <form id="formAgregarParticipante" class="inline-form">
+            <input type="text" id="inputNuevoNombre" placeholder="Nombre del nuevo participante..." required />
+            <button type="submit" class="btn btn-primary btn-sm">Agregar</button>
+          </form>
+
+          <input type="search" id="inputBuscarParticipante" class="search-input" placeholder="Buscar por nombre..." />
+
+          <div class="table-wrap max-h-list">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Nombre</th>
+                  <th>Rango (<span id="thAnioActual">2027</span>)</th>
+                  <th class="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyParticipantes"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
-      <!-- 2. Consecutivo Guardado y Respaldo JSON -->
-      <section class="card">
-        <div class="card-title">
-          <span>Consecutivo y Respaldo</span>
-          <span class="card-subtitle">Guardado local</span>
-        </div>
-
-        <div class="form-group">
-          <label for="input-saved-counter">Próximo consecutivo guardado</label>
-          <div class="inline-input-group">
-            <input type="number" id="input-saved-counter" min="1" max="9999999" value="49">
-            <button type="button" class="btn btn-secondary" id="btn-save-counter">Guardar número</button>
+      <!-- COLUMNA DERECHA: LISTADO HISTÓRICO Y VISTA PREVIA -->
+      <section class="right-col">
+        <div class="card">
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="tabListado">Listado guardado (Supabase)</button>
+            <button class="tab-btn" data-tab="tabPreview">Vista previa de recibos</button>
           </div>
-        </div>
 
-        <div class="divider"></div>
+          <!-- TAB 1: LISTADO HISTÓRICO EN SUPABASE -->
+          <div id="tabListado" class="tab-panel active">
+            <div class="toolbar">
+              <div class="field inline-field">
+                <label for="filtroAnioListado">Filtrar año:</label>
+                <select id="filtroAnioListado">
+                  <option value="ALL">Todos los años</option>
+                </select>
+              </div>
+              <button id="btnRecargarListado" class="btn btn-outline btn-sm">Actualizar</button>
+            </div>
 
-        <div class="btn-row">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">Exportar respaldo (.json)</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-import-json">Importar respaldo (.json)</button>
-          <input type="file" id="input-import-file" accept=".json,application/json" style="display: none;">
+            <div class="table-wrap max-h-history">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Año</th>
+                    <th>Participante</th>
+                    <th>Desde</th>
+                    <th>Hasta</th>
+                    <th>Recibos</th>
+                    <th class="text-right">Excel</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyHistorial"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- TAB 2: VISTA PREVIA DE LAS 3 HOJAS -->
+          <div id="tabPreview" class="tab-panel">
+            <div class="toolbar">
+              <div class="field inline-field">
+                <label for="selectPreviewPersona">Ver recibos de:</label>
+                <select id="selectPreviewPersona"></select>
+              </div>
+              <button id="btnExportarPreview" class="btn btn-primary btn-sm">
+                Descargar Excel de esta persona
+              </button>
+            </div>
+
+            <div id="previewContainer" class="preview-stack"></div>
+          </div>
         </div>
       </section>
-
-      <!-- 3. Configuración de Plantilla (Colapsable) -->
-      <details class="card" id="template-details">
-        <summary>Configuración de Plantilla</summary>
-        <div class="details-body">
-          <div class="form-group">
-            <label for="cfg-entidad1">Entidad Línea 1</label>
-            <input type="text" id="cfg-entidad1">
-          </div>
-          <div class="form-group">
-            <label for="cfg-entidad2">Entidad Línea 2</label>
-            <input type="text" id="cfg-entidad2">
-          </div>
-          <div class="form-group">
-            <label for="cfg-nit">NIT</label>
-            <input type="text" id="cfg-nit">
-          </div>
-          <div class="form-row-2">
-            <div class="form-group">
-              <label for="cfg-valor-letras">Valor en letras</label>
-              <input type="text" id="cfg-valor-letras">
-            </div>
-            <div class="form-group">
-              <label for="cfg-valor-numero">Valor numérico</label>
-              <input type="text" id="cfg-valor-numero">
-            </div>
-          </div>
-          <div class="form-row-2">
-            <div class="form-group">
-              <label for="cfg-pagado-a">Pagado a</label>
-              <input type="text" id="cfg-pagado-a">
-            </div>
-            <div class="form-group">
-              <label for="cfg-digitos">Dígitos del número</label>
-              <input type="number" id="cfg-digitos" min="1" max="10">
-            </div>
-          </div>
-          <button type="button" class="btn btn-secondary btn-sm btn-block" id="btn-reset-template">
-            Restaurar valores por defecto
-          </button>
-        </div>
-      </details>
-
-      <!-- 4. Historial de Talonarios -->
-      <section class="card">
-        <div class="card-title">
-          <span>Historial de Talonarios</span>
-          <button type="button" class="btn btn-danger-soft btn-sm" id="btn-clear-history">Limpiar historial</button>
-        </div>
-        <div id="history-list" class="history-list"></div>
-      </section>
-    </aside>
-
-    <!-- Columna Derecha: Vista Previa en Tiempo Real -->
-    <section class="preview-panel">
-      <div class="preview-banner">
-        <div class="preview-banner-left">
-          <span class="live-dot"></span>
-          <div>
-            <h2>Vista Previa en Tiempo Real (3 Páginas)</h2>
-            <p>Orden intercalado para apilar las 3 hojas, cortar y obtener los meses del 1 al 12 en orden.</p>
-          </div>
-        </div>
-        <span class="excel-badge">Excel: 1 Hoja ("Hoja 1") · 3 Páginas de impresión (A1:H144)</span>
-      </div>
-
-      <div id="preview-pages" class="pages-stack"></div>
-    </section>
+    </div>
   </main>
 
-  <!-- Contenedor de notificaciones Toast -->
-  <div id="toast-container" class="toast-container"></div>
+  <div id="toast" class="toast hidden"></div>
 
-  <script>
-    (function () {
-      'use strict';
-
-      const STORAGE_KEY = 'agualeon_recibos_state_v1';
-      const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-      const PRINT_PAGES = [
-        { pageNum: 1, label: 'Página 1 de 3 (Filas 1–48)', monthsText: 'Meses 1, 4, 7, 10 (Ene, Abr, Jul, Oct)', indices: [0, 3, 6, 9] },
-        { pageNum: 2, label: 'Página 2 de 3 (Filas 49–96)', monthsText: 'Meses 2, 5, 8, 11 (Feb, May, Ago, Nov)', indices: [1, 4, 7, 10] },
-        { pageNum: 3, label: 'Página 3 de 3 (Filas 97–144)', monthsText: 'Meses 3, 6, 9, 12 (Mar, Jun, Sep, Dic)', indices: [2, 5, 8, 11] }
-      ];
-
-      const DEFAULT_TEMPLATE = {
-        entidad1: 'CORPORACIÓN DE SERVICIO ACUEDUCTO Y',
-        entidad2: 'ALCANTARILLADO AGUALEÓN',
-        nit: 'NIT. 900.133.674-1',
-        valorLetras: 'Cinco Mil Pesos',
-        valorNumero: '$ 5.000',
-        pagadoA: 'Maximino Parra Silva',
-        digitos: 5
-      };
-
-      let state = {
-        nextNumber: 49,
-        paperSize: 'Letter',
-        autoAdvance: true,
-        template: Object.assign({}, DEFAULT_TEMPLATE),
-        history: []
-      };
-
-      // Referencias DOM
-      const dom = {
-        headerBadge: document.getElementById('header-next-badge'),
-        form: document.getElementById('receipt-form'),
-        inputUsuario: document.getElementById('input-usuario'),
-        inputAnio: document.getElementById('input-anio'),
-        inputNumero: document.getElementById('input-numero'),
-        rangePreview: document.getElementById('range-preview-text'),
-        selectPapel: document.getElementById('select-papel'),
-        checkAutoAdvance: document.getElementById('check-auto-advance'),
-        btnDownloadExcel: document.getElementById('btn-download-excel'),
-        btnPrintPdf: document.getElementById('btn-print-pdf'),
-
-        inputSavedCounter: document.getElementById('input-saved-counter'),
-        btnSaveCounter: document.getElementById('btn-save-counter'),
-        btnExportJson: document.getElementById('btn-export-json'),
-        btnImportJson: document.getElementById('btn-import-json'),
-        inputImportFile: document.getElementById('input-import-file'),
-
-        cfgEntidad1: document.getElementById('cfg-entidad1'),
-        cfgEntidad2: document.getElementById('cfg-entidad2'),
-        cfgNit: document.getElementById('cfg-nit'),
-        cfgValorLetras: document.getElementById('cfg-valor-letras'),
-        cfgValorNumero: document.getElementById('cfg-valor-numero'),
-        cfgPagadoA: document.getElementById('cfg-pagado-a'),
-        cfgDigitos: document.getElementById('cfg-digitos'),
-        btnResetTemplate: document.getElementById('btn-reset-template'),
-
-        historyList: document.getElementById('history-list'),
-        btnClearHistory: document.getElementById('btn-clear-history'),
-        previewPages: document.getElementById('preview-pages'),
-        toastContainer: document.getElementById('toast-container')
-      };
-
-      // Utilidades
-      function padNumber(num, digits) {
-        const d = Math.max(1, Math.min(10, parseInt(digits, 10) || 5));
-        const n = Math.max(0, parseInt(num, 10) || 0);
-        return String(n).padStart(d, '0');
-      }
-
-      function escapeHtml(text) {
-        return String(text == null ? '' : text)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
-
-      function sanitizeFilename(name) {
-        const clean = String(name || 'Usuario')
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '')
-          .replace(/[^a-zA-Z0-9]+/g, '_')
-          .replace(/^_+|_+$/g, '');
-        return clean || 'Usuario';
-      }
-
-      function showToast(message, type) {
-        const toast = document.createElement('div');
-        toast.className = 'toast ' + (type || 'info');
-        toast.textContent = message;
-        dom.toastContainer.appendChild(toast);
-        setTimeout(function () {
-          toast.style.opacity = '0';
-          toast.style.transition = 'opacity 0.25s ease';
-          setTimeout(function () {
-            if (toast.parentNode) {
-              toast.parentNode.removeChild(toast);
-            }
-          }, 260);
-        }, 3200);
-      }
-
-      // Persistencia en localStorage
-      function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return;
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') {
-            if (Number.isInteger(parsed.nextNumber) && parsed.nextNumber >= 1) {
-              state.nextNumber = parsed.nextNumber;
-            }
-            if (parsed.paperSize === 'A4' || parsed.paperSize === 'Letter') {
-              state.paperSize = parsed.paperSize;
-            }
-            if (typeof parsed.autoAdvance === 'boolean') {
-              state.autoAdvance = parsed.autoAdvance;
-            }
-            if (parsed.template && typeof parsed.template === 'object') {
-              state.template = Object.assign({}, DEFAULT_TEMPLATE, parsed.template);
-            }
-            if (Array.isArray(parsed.history)) {
-              state.history = parsed.history;
-            }
-          }
-        } catch (err) {
-          console.error('Error leyendo localStorage:', err);
-        }
-      }
-
-      function saveState() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (err) {
-          console.error('Error guardando localStorage:', err);
-          showToast('No se pudo guardar en el almacenamiento local.', 'error');
-        }
-      }
-
-      // Sincronización UI
-      function syncInputsFromState() {
-        dom.inputNumero.value = state.nextNumber;
-        dom.inputSavedCounter.value = state.nextNumber;
-        dom.selectPapel.value = state.paperSize;
-        dom.checkAutoAdvance.checked = state.autoAdvance;
-
-        dom.cfgEntidad1.value = state.template.entidad1;
-        dom.cfgEntidad2.value = state.template.entidad2;
-        dom.cfgNit.value = state.template.nit;
-        dom.cfgValorLetras.value = state.template.valorLetras;
-        dom.cfgValorNumero.value = state.template.valorNumero;
-        dom.cfgPagadoA.value = state.template.pagadoA;
-        dom.cfgDigitos.value = state.template.digitos;
-
-        updateBadgesAndRange();
-      }
-
-      function updateBadgesAndRange() {
-        const digits = state.template.digitos;
-        dom.headerBadge.textContent = padNumber(state.nextNumber, digits);
-        const startNum = parseInt(dom.inputNumero.value, 10) || 1;
-        const startStr = padNumber(startNum, digits);
-        const endStr = padNumber(startNum + 11, digits);
-        dom.rangePreview.textContent = 'Generará: ' + startStr + ' al ' + endStr;
-      }
-
-      // Renderizado de Vista Previa (3 páginas apiladas)
-      function renderPreview() {
-        const usuario = dom.inputUsuario.value.trim() || 'Jorge Gonzales';
-        const anio = parseInt(dom.inputAnio.value, 10) || 2026;
-        const startNum = Math.max(1, parseInt(dom.inputNumero.value, 10) || 1);
-        const tpl = state.template;
-        const valorCombinado = tpl.valorLetras + ' - ' + tpl.valorNumero;
-
-        let html = '';
-
-        PRINT_PAGES.forEach(function (page) {
-          html += '<div class="page-wrapper">';
-          html += '<div class="page-label-bar">';
-          html += '<span>' + escapeHtml(page.label) + '</span>';
-          html += '<span class="months-chip">' + escapeHtml(page.monthsText) + '</span>';
-          html += '</div>';
-          html += '<div class="print-sheet">';
-
-          page.indices.forEach(function (monthIdx) {
-            const receiptNum = padNumber(startNum + monthIdx, tpl.digitos);
-            const concepto = 'Mes de ' + MONTHS[monthIdx] + ' de ' + anio;
-
-            html += '<div class="receipt-box">';
-
-            // Lado Izquierdo: Talón
-            html += '<div class="receipt-stub">';
-            html += '<div class="r-header">';
-            html += '<div class="r-title-stub">' + escapeHtml(tpl.entidad1) + '<br>' + escapeHtml(tpl.entidad2) + '</div>';
-            html += '<div class="r-nit-stub">' + escapeHtml(tpl.nit) + '</div>';
-            html += '</div>';
-            html += '<table class="r-table r-stub-table">';
-            html += '<tr><td class="lbl">Número de Recibo</td><td class="val">' + escapeHtml(receiptNum) + '</td></tr>';
-            html += '<tr><td class="lbl">Fecha:</td><td class="val">&nbsp;</td></tr>';
-            html += '<tr><td class="lbl">Usuario</td><td class="val">' + escapeHtml(usuario) + '</td></tr>';
-            html += '<tr><td class="lbl lbl-valor" rowspan="2">Valor:</td><td class="val">' + escapeHtml(tpl.valorLetras) + '</td></tr>';
-            html += '<tr><td class="val">' + escapeHtml(tpl.valorNumero) + '</td></tr>';
-            html += '<tr><td class="lbl">Concepto:</td><td class="val">' + escapeHtml(concepto) + '</td></tr>';
-            html += '<tr><td class="lbl">Pagado a:</td><td class="val">' + escapeHtml(tpl.pagadoA) + '</td></tr>';
-            html += '</table>';
-            html += '</div>';
-
-            // Lado Derecho: Recibo Principal
-            html += '<div class="receipt-main">';
-            html += '<div class="r-header">';
-            html += '<div class="r-title-main">' + escapeHtml(tpl.entidad1) + '<br>' + escapeHtml(tpl.entidad2) + '</div>';
-            html += '<div class="r-nit-main">' + escapeHtml(tpl.nit) + '</div>';
-            html += '</div>';
-            html += '<table class="r-table r-main-table">';
-            html += '<tr><td class="lbl">Número de Recibo</td><td class="val">' + escapeHtml(receiptNum) + '</td></tr>';
-            html += '<tr><td class="lbl">Fecha:</td><td class="val">&nbsp;</td></tr>';
-            html += '<tr><td class="lbl">Usuario</td><td class="val">' + escapeHtml(usuario) + '</td></tr>';
-            html += '<tr><td class="lbl lbl-valor">Valor:</td><td class="val val-valor">' + escapeHtml(valorCombinado) + '</td></tr>';
-            html += '<tr><td class="lbl">Concepto:</td><td class="val">' + escapeHtml(concepto) + '</td></tr>';
-            html += '<tr><td class="lbl">Pagado a:</td><td class="val">' + escapeHtml(tpl.pagadoA) + '</td></tr>';
-            html += '</table>';
-            html += '</div>';
-
-            html += '</div>';
-          });
-
-          html += '</div>';
-          html += '</div>';
-        });
-
-        dom.previewPages.innerHTML = html;
-      }
-
-      // Renderizado del Historial
-      function renderHistory() {
-        if (!state.history.length) {
-          dom.historyList.innerHTML = '<div class="history-empty">Aún no has generado talonarios. Los archivos descargados aparecerán aquí.</div>';
-          return;
-        }
-
-        let html = '';
-        state.history.forEach(function (item) {
-          const d = item.template && item.template.digitos ? item.template.digitos : state.template.digitos;
-          const rangeStr = padNumber(item.startNum, d) + '–' + padNumber(item.startNum + 11, d);
-          html += '<div class="history-item" data-id="' + escapeHtml(item.id) + '">';
-          html += '<div class="history-item-top">';
-          html += '<div>';
-          html += '<div class="history-user">' + escapeHtml(item.usuario) + '</div>';
-          html += '<div class="history-meta">Año ' + escapeHtml(item.anio) + ' · ' + escapeHtml(item.timestamp) + '</div>';
-          html += '</div>';
-          html += '<span class="history-range">' + escapeHtml(rangeStr) + '</span>';
-          html += '</div>';
-          html += '<div class="history-actions">';
-          html += '<button type="button" class="btn btn-secondary btn-sm btn-redownload" data-id="' + escapeHtml(item.id) + '">Re-descargar</button>';
-          html += '<button type="button" class="btn btn-danger-soft btn-sm btn-delete-item" data-id="' + escapeHtml(item.id) + '">Eliminar</button>';
-          html += '</div>';
-          html += '</div>';
-        });
-
-        dom.historyList.innerHTML = html;
-      }
-
-      // Generación exacta del archivo Excel (.xlsx) con ExcelJS
-      async function generateAndDownloadExcel(params) {
-        if (typeof ExcelJS === 'undefined') {
-          showToast('No se cargó la librería ExcelJS. Verifica tu conexión a internet.', 'error');
-          return false;
-        }
-
-        try {
-          const usuario = params.usuario;
-          const anio = params.anio;
-          const startNum = params.startNum;
-          const paperSize = params.paperSize === 'A4' ? 'A4' : 'Letter';
-          const tpl = Object.assign({}, DEFAULT_TEMPLATE, params.template || state.template);
-
-          const workbook = new ExcelJS.Workbook();
-          workbook.creator = 'Generador de Recibos Agualeón';
-          workbook.created = new Date();
-
-          // 1 sola hoja llamada "Hoja 1"
-          const ws = workbook.addWorksheet('Hoja 1', {
-            views: [{ state: 'normal', showGridLines: false }],
-            pageSetup: {
-              paperSize: paperSize === 'A4' ? 9 : 1,
-              orientation: 'portrait',
-              fitToPage: true,
-              fitToWidth: 1,
-              fitToHeight: 3,
-              horizontalCentered: true,
-              verticalCentered: false,
-              printArea: 'A1:H146',
-              margins: {
-                left: 0.2,
-                right: 0.2,
-                top: 0.2,
-                bottom: 0.2,
-                header: 0,
-                footer: 0
-              }
-            }
-          });
-
-          // Anchos exactos de columnas A..H (suma = 90.0)
-          ws.columns = [
-            { width: 1.5 },  // A (1)
-            { width: 13.5 }, // B (2): Etiquetas talón izquierdo
-            { width: 16.5 }, // C (3): Valores talón izquierdo
-            { width: 1.5 },  // D (4): Padding derecho del talón + borde punteado derecho
-            { width: 2.0 },  // E (5): Padding izquierdo del recibo principal
-            { width: 15.5 }, // F (6): Etiquetas recibo principal
-            { width: 38.0 }, // G (7): Valores recibo principal
-            { width: 1.5 }   // H (8): Margen derecho
-          ];
-
-          // Alturas exactas de las 12 filas por recibo
-          const rowHeights = paperSize === 'A4'
-            ? [6, 18, 18, 16, 18, 18, 18, 17, 17, 18, 18, 12]
-            : [6, 17, 17, 15, 17, 17, 17, 16, 16, 17, 17, 12];
-
-          const blackArgb = { argb: 'FF000000' };
-          const fontName = 'Times New Roman';
-          const dottedRight = { style: 'dotted', color: blackArgb };
-          const dottedBottom = { style: 'dotted', color: blackArgb };
-          const thinBottom = { style: 'thin', color: blackArgb };
-
-          // Orden intercalado vertical: [0,3,6,9, 1,4,7,10, 2,5,8,11]
-          const orderedMonthIndices = [0, 3, 6, 9, 1, 4, 7, 10, 2, 5, 8, 11];
-          const valorCombinado = tpl.valorLetras + ' - ' + tpl.valorNumero;
-
-          for (let idx = 0; idx < 12; idx++) {
-            const monthIndex = orderedMonthIndices[idx];
-            const pageOffset = Math.floor(idx / 4);
-            const baseRow = 1 + idx * 12 + pageOffset;
-            const receiptNumStr = padNumber(startNum + monthIndex, tpl.digitos);
-            const concepto = 'Mes de ' + MONTHS[monthIndex] + ' de ' + anio;
-
-            // Alturas de filas y línea vertical punteada en Columna D (col 4)
-            for (let offset = 0; offset < 12; offset++) {
-              const r = baseRow + offset;
-              ws.getRow(r).height = rowHeights[offset];
-              ws.getCell(r, 4).border = { right: dottedRight };
-            }
-
-            // --- ENCABEZADO TALÓN IZQUIERDO (A:D) ---
-            ws.mergeCells(baseRow + 1, 1, baseRow + 1, 4);
-            const stubH1 = ws.getCell(baseRow + 1, 1);
-            stubH1.value = tpl.entidad1;
-            stubH1.font = { name: fontName, size: 9.5, bold: true, color: blackArgb };
-            stubH1.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
-
-            ws.mergeCells(baseRow + 2, 1, baseRow + 2, 4);
-            const stubH2 = ws.getCell(baseRow + 2, 1);
-            stubH2.value = tpl.entidad2;
-            stubH2.font = { name: fontName, size: 9.5, bold: true, color: blackArgb };
-            stubH2.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
-
-            ws.mergeCells(baseRow + 3, 1, baseRow + 3, 4);
-            const stubNit = ws.getCell(baseRow + 3, 1);
-            stubNit.value = tpl.nit;
-            stubNit.font = { name: fontName, size: 9, bold: false, color: blackArgb };
-            stubNit.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
-
-            // Re-aplicar borde derecho punteado en D(baseRow+1..3) después de combinar A:D
-            ws.getCell(baseRow + 1, 4).border = { right: dottedRight };
-            ws.getCell(baseRow + 2, 4).border = { right: dottedRight };
-            ws.getCell(baseRow + 3, 4).border = { right: dottedRight };
-
-            // --- CAMPOS TALÓN IZQUIERDO (Col B etiqueta, Col C valor) ---
-            function setStubField(offset, label, value) {
-              const r = baseRow + offset;
-              if (label !== null) {
-                const lblCell = ws.getCell(r, 2);
-                lblCell.value = label;
-                lblCell.font = { name: fontName, size: 9.5, color: blackArgb };
-                lblCell.alignment = { horizontal: 'left', vertical: 'bottom' };
-              }
-              const valCell = ws.getCell(r, 3);
-              valCell.value = value;
-              valCell.font = { name: fontName, size: 9.5, color: blackArgb };
-              valCell.alignment = { horizontal: 'left', vertical: 'bottom', shrinkToFit: true };
-              valCell.border = { bottom: thinBottom };
-            }
-
-            setStubField(4, 'Número de Recibo', receiptNumStr);
-            setStubField(5, 'Fecha:', '');
-            setStubField(6, 'Usuario', usuario);
-
-            ws.mergeCells(baseRow + 7, 2, baseRow + 8, 2);
-            const stubValorLbl = ws.getCell(baseRow + 7, 2);
-            stubValorLbl.value = 'Valor:';
-            stubValorLbl.font = { name: fontName, size: 9.5, color: blackArgb };
-            stubValorLbl.alignment = { horizontal: 'left', vertical: 'middle' };
-
-            setStubField(7, null, tpl.valorLetras);
-            setStubField(8, null, tpl.valorNumero);
-            setStubField(9, 'Concepto:', concepto);
-            setStubField(10, 'Pagado a:', tpl.pagadoA);
-
-            // --- ENCABEZADO RECIBO PRINCIPAL DERECHO (E:H) ---
-            ws.mergeCells(baseRow + 1, 5, baseRow + 1, 8);
-            const mainH1 = ws.getCell(baseRow + 1, 5);
-            mainH1.value = tpl.entidad1;
-            mainH1.font = { name: fontName, size: 12, bold: true, color: blackArgb };
-            mainH1.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
-
-            ws.mergeCells(baseRow + 2, 5, baseRow + 2, 8);
-            const mainH2 = ws.getCell(baseRow + 2, 5);
-            mainH2.value = tpl.entidad2;
-            mainH2.font = { name: fontName, size: 12, bold: true, color: blackArgb };
-            mainH2.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
-
-            ws.mergeCells(baseRow + 3, 5, baseRow + 3, 8);
-            const mainNit = ws.getCell(baseRow + 3, 5);
-            mainNit.value = tpl.nit;
-            mainNit.font = { name: fontName, size: 10.5, bold: false, color: blackArgb };
-            mainNit.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
-
-            // --- CAMPOS RECIBO PRINCIPAL DERECHO (Col F etiqueta, Col G valor) ---
-            function setMainField(offset, label, value) {
-              const r = baseRow + offset;
-              const lblCell = ws.getCell(r, 6);
-              lblCell.value = label;
-              lblCell.font = { name: fontName, size: 10.5, color: blackArgb };
-              lblCell.alignment = { horizontal: 'left', vertical: 'bottom' };
-
-              const valCell = ws.getCell(r, 7);
-              valCell.value = value;
-              valCell.font = { name: fontName, size: 10.5, color: blackArgb };
-              valCell.alignment = { horizontal: 'left', vertical: 'bottom', shrinkToFit: true };
-              valCell.border = { bottom: thinBottom };
-            }
-
-            setMainField(4, 'Número de Recibo', receiptNumStr);
-            setMainField(5, 'Fecha:', '');
-            setMainField(6, 'Usuario', usuario);
-
-            ws.mergeCells(baseRow + 7, 6, baseRow + 8, 6);
-            const mainValorLbl = ws.getCell(baseRow + 7, 6);
-            mainValorLbl.value = 'Valor:';
-            mainValorLbl.font = { name: fontName, size: 10.5, color: blackArgb };
-            mainValorLbl.alignment = { horizontal: 'left', vertical: 'bottom' };
-
-            ws.mergeCells(baseRow + 7, 7, baseRow + 8, 7);
-            const mainValorVal = ws.getCell(baseRow + 7, 7);
-            mainValorVal.value = valorCombinado;
-            mainValorVal.font = { name: fontName, size: 10.5, color: blackArgb };
-            mainValorVal.alignment = { horizontal: 'left', vertical: 'bottom', shrinkToFit: true };
-            ws.getCell(baseRow + 8, 7).border = { bottom: thinBottom };
-
-            setMainField(9, 'Concepto:', concepto);
-            setMainField(10, 'Pagado a:', tpl.pagadoA);
-
-            // --- LÍNEA HORIZONTAL PUNTEADA DE CORTE INFERIOR (Fila baseRow + 11, Cols 1..8) ---
-            const cutRow = baseRow + 11;
-            for (let col = 1; col <= 8; col++) {
-              const cell = ws.getCell(cutRow, col);
-              if (col === 4) {
-                cell.border = { right: dottedRight, bottom: dottedBottom };
-              } else {
-                cell.border = { bottom: dottedBottom };
-              }
-            }
-          }
-
-          // Filas vacías de separación y saltos de página horizontales manuales para 3 páginas exactas
-          ws.getRow(49).height = 15;
-          ws.getRow(98).height = 15;
-          ws.getRow(49).addPageBreak();
-          ws.getRow(98).addPageBreak();
-
-          const buffer = await workbook.xlsx.writeBuffer();
-          const blob = new Blob([buffer], {
-            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-          });
-
-          const startStr = padNumber(startNum, tpl.digitos);
-          const endStr = padNumber(startNum + 11, tpl.digitos);
-          const filename = 'Recibos_' + sanitizeFilename(usuario) + '_' + anio + '_' + startStr + '-' + endStr + '.xlsx';
-
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = filename;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          setTimeout(function () {
-            URL.revokeObjectURL(url);
-          }, 1500);
-
-          showToast('Excel descargado: ' + filename, 'success');
-          return true;
-        } catch (err) {
-          console.error('Error al generar Excel:', err);
-          showToast('Ocurrió un error al generar el archivo Excel.', 'error');
-          return false;
-        }
-      }
-
-      // Eventos del formulario principal
-      dom.inputUsuario.addEventListener('input', renderPreview);
-      dom.inputAnio.addEventListener('input', renderPreview);
-
-      dom.inputNumero.addEventListener('input', function () {
-        updateBadgesAndRange();
-        renderPreview();
-      });
-
-      dom.selectPapel.addEventListener('change', function () {
-        state.paperSize = dom.selectPapel.value === 'A4' ? 'A4' : 'Letter';
-        saveState();
-      });
-
-      dom.checkAutoAdvance.addEventListener('change', function () {
-        state.autoAdvance = dom.checkAutoAdvance.checked;
-        saveState();
-      });
-
-      dom.form.addEventListener('submit', async function (e) {
-        e.preventDefault();
-
-        const usuario = dom.inputUsuario.value.trim();
-        const anio = parseInt(dom.inputAnio.value, 10);
-        const startNum = parseInt(dom.inputNumero.value, 10);
-
-        if (!usuario) {
-          showToast('Por favor ingresa el Nombre del Usuario.', 'error');
-          dom.inputUsuario.focus();
-          return;
-        }
-        if (!anio || anio < 2000 || anio > 2100) {
-          showToast('Ingresa un Año válido (entre 2000 y 2100).', 'error');
-          dom.inputAnio.focus();
-          return;
-        }
-        if (!startNum || startNum < 1) {
-          showToast('Ingresa un Número inicial de recibo válido.', 'error');
-          dom.inputNumero.focus();
-          return;
-        }
-
-        dom.btnDownloadExcel.disabled = true;
-        dom.btnDownloadExcel.textContent = 'Generando Excel...';
-
-        const ok = await generateAndDownloadExcel({
-          usuario: usuario,
-          anio: anio,
-          startNum: startNum,
-          paperSize: state.paperSize,
-          template: state.template
-        });
-
-        dom.btnDownloadExcel.disabled = false;
-        dom.btnDownloadExcel.textContent = 'Generar y Descargar Excel (.xlsx)';
-
-        if (ok) {
-          const nowStr = new Date().toLocaleString('es-CO', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit'
-          });
-
-          state.history.unshift({
-            id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 7),
-            usuario: usuario,
-            anio: anio,
-            startNum: startNum,
-            paperSize: state.paperSize,
-            template: Object.assign({}, state.template),
-            timestamp: nowStr
-          });
-
-          if (state.history.length > 100) {
-            state.history = state.history.slice(0, 100);
-          }
-
-          if (dom.checkAutoAdvance.checked) {
-            state.nextNumber = startNum + 12;
-            dom.inputNumero.value = state.nextNumber;
-            dom.inputSavedCounter.value = state.nextNumber;
-          }
-
-          saveState();
-          updateBadgesAndRange();
-          renderPreview();
-          renderHistory();
-        }
-      });
-
-      dom.btnPrintPdf.addEventListener('click', function () {
-        window.print();
-      });
-
-      // Eventos de consecutivo y respaldo JSON
-      dom.btnSaveCounter.addEventListener('click', function () {
-        const val = parseInt(dom.inputSavedCounter.value, 10);
-        if (!val || val < 1) {
-          showToast('Ingresa un número consecutivo válido mayor o igual a 1.', 'error');
-          return;
-        }
-        state.nextNumber = val;
-        dom.inputNumero.value = val;
-        saveState();
-        updateBadgesAndRange();
-        renderPreview();
-        showToast('Próximo consecutivo guardado: ' + padNumber(val, state.template.digitos), 'success');
-      });
-
-      dom.btnExportJson.addEventListener('click', function () {
-        try {
-          const dataStr = JSON.stringify(state, null, 2);
-          const blob = new Blob([dataStr], { type: 'application/json' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          const dateTag = new Date().toISOString().slice(0, 10);
-          a.href = url;
-          a.download = 'respaldo_recibos_agualeon_' + dateTag + '.json';
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setTimeout(function () {
-            URL.revokeObjectURL(url);
-          }, 1000);
-          showToast('Respaldo JSON exportado correctamente.', 'success');
-        } catch (err) {
-          console.error(err);
-          showToast('Error al exportar el respaldo JSON.', 'error');
-        }
-      });
-
-      dom.btnImportJson.addEventListener('click', function () {
-        dom.inputImportFile.value = '';
-        dom.inputImportFile.click();
-      });
-
-      dom.inputImportFile.addEventListener('change', function (e) {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = function (ev) {
-          try {
-            const imported = JSON.parse(ev.target.result);
-            if (!imported || typeof imported !== 'object') {
-              throw new Error('Formato inválido');
-            }
-            if (Number.isInteger(imported.nextNumber) && imported.nextNumber >= 1) {
-              state.nextNumber = imported.nextNumber;
-            }
-            if (imported.paperSize === 'A4' || imported.paperSize === 'Letter') {
-              state.paperSize = imported.paperSize;
-            }
-            if (typeof imported.autoAdvance === 'boolean') {
-              state.autoAdvance = imported.autoAdvance;
-            }
-            if (imported.template && typeof imported.template === 'object') {
-              state.template = Object.assign({}, DEFAULT_TEMPLATE, imported.template);
-            }
-            if (Array.isArray(imported.history)) {
-              state.history = imported.history;
-            }
-            saveState();
-            syncInputsFromState();
-            renderPreview();
-            renderHistory();
-            showToast('Respaldo JSON importado correctamente.', 'success');
-          } catch (err) {
-            console.error(err);
-            showToast('El archivo JSON no es un respaldo válido.', 'error');
-          }
-        };
-        reader.readAsText(file);
-      });
-
-      // Eventos de Configuración de Plantilla
-      function bindTemplateInput(el, key, isNumber) {
-        el.addEventListener('input', function () {
-          if (isNumber) {
-            const n = parseInt(el.value, 10);
-            state.template[key] = Math.max(1, Math.min(10, n || 5));
-          } else {
-            state.template[key] = el.value;
-          }
-          saveState();
-          updateBadgesAndRange();
-          renderPreview();
-          renderHistory();
-        });
-      }
-
-      bindTemplateInput(dom.cfgEntidad1, 'entidad1', false);
-      bindTemplateInput(dom.cfgEntidad2, 'entidad2', false);
-      bindTemplateInput(dom.cfgNit, 'nit', false);
-      bindTemplateInput(dom.cfgValorLetras, 'valorLetras', false);
-      bindTemplateInput(dom.cfgValorNumero, 'valorNumero', false);
-      bindTemplateInput(dom.cfgPagadoA, 'pagadoA', false);
-      bindTemplateInput(dom.cfgDigitos, 'digitos', true);
-
-      dom.btnResetTemplate.addEventListener('click', function () {
-        state.template = Object.assign({}, DEFAULT_TEMPLATE);
-        saveState();
-        syncInputsFromState();
-        renderPreview();
-        renderHistory();
-        showToast('Plantilla restaurada a los valores por defecto.', 'info');
-      });
-
-      // Eventos del Historial (delegación)
-      dom.historyList.addEventListener('click', async function (e) {
-        const redownloadBtn = e.target.closest('.btn-redownload');
-        if (redownloadBtn) {
-          const id = redownloadBtn.getAttribute('data-id');
-          const item = state.history.find(function (h) { return h.id === id; });
-          if (!item) return;
-          redownloadBtn.disabled = true;
-          redownloadBtn.textContent = 'Generando...';
-          await generateAndDownloadExcel({
-            usuario: item.usuario,
-            anio: item.anio,
-            startNum: item.startNum,
-            paperSize: item.paperSize || state.paperSize,
-            template: item.template || state.template
-          });
-          redownloadBtn.disabled = false;
-          redownloadBtn.textContent = 'Re-descargar';
-          return;
-        }
-
-        const deleteBtn = e.target.closest('.btn-delete-item');
-        if (deleteBtn) {
-          const id = deleteBtn.getAttribute('data-id');
-          state.history = state.history.filter(function (h) { return h.id !== id; });
-          saveState();
-          renderHistory();
-          showToast('Registro eliminado del historial.', 'info');
-        }
-      });
-
-      dom.btnClearHistory.addEventListener('click', function () {
-        if (!state.history.length) {
-          showToast('El historial ya está vacío.', 'info');
-          return;
-        }
-        state.history = [];
-        saveState();
-        renderHistory();
-        showToast('Historial limpiado correctamente.', 'info');
-      });
-
-      // Inicialización
-      loadState();
-      syncInputsFromState();
-      renderPreview();
-      renderHistory();
-    })();
-  </script>
+  <script src="leon.js"></script>
 </body>
 </html>
