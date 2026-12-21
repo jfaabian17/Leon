@@ -153,10 +153,11 @@ async function cargarTodoDesdeSupabase() {
       db.from('configuracion').select('*').eq('id', 1).maybeSingle(),
       db.from('participantes').select('*').eq('activo', true).order('nombre', { ascending: true }),
       db
-        .from('asignaciones_anuales')
-        .select('id, participante_id, anio, numero_inicio, numero_fin, creado_en, participantes(nombre)')
-        .order('anio', { ascending: false })
-        .order('numero_inicio', { ascending: true }),
+        .from('participantes')
+        .select('*')
+        .eq('activo', true)
+        .order('orden', { ascending: true, nullsFirst: false })
+        .order('id', { ascending: true }),
     ]);
 
     if (resConfig.error) throw resConfig.error;
@@ -167,19 +168,10 @@ async function cargarTodoDesdeSupabase() {
       state.config = { ...state.config, ...resConfig.data };
     }
 
-    // Orden alfabético español garantizado
-    state.participantes = (resPart.data || []).sort((a, b) =>
-      a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })
+    // Respetar el orden numérico definido en Supabase (1 al 24)
+    state.participantes = (resPart.data || []).sort(
+      (a, b) => (a.orden ?? 9999) - (b.orden ?? 9999) || a.id - b.id
     );
-
-    state.historialCompleto = (resHist.data || []).map((row) => ({
-      id: row.id,
-      participante_id: row.participante_id,
-      nombre: row.participantes?.nombre || '(Eliminado)',
-      anio: row.anio,
-      numero_inicio: row.numero_inicio,
-      numero_fin: row.numero_fin,
-    }));
 
     dom.dbStatus.textContent = 'Supabase conectado';
     dom.dbStatus.className = 'badge badge-ok';
