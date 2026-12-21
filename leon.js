@@ -1,26 +1,18 @@
 // ============================================================================
-// 1. CREDENCIALES DE SUPABASE (Pega las tuyas desde Project Settings -> API)
+// 1. CREDENCIALES DE SUPABASE
 // ============================================================================
 const SUPABASE_URL = 'https://kadvedtfwiguzrbqmfdn.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_YUXJM3EaCWDRVrVRXMdadQ_h8ef_aJO';
 
 // ============================================================================
-// 2. CALIBRACIÓN DEL EXCEL (4 recibos exactos = 1 hoja)
+// 2. CALIBRACIÓN DEL EXCEL DE RECIBOS (4 recibos exactos = 1 hoja)
 // ============================================================================
 const EXCEL_LAYOUT = {
-  // 6 columnas: A(Etiq izq), B(Val izq), C(Corte izq), D(Corte der), E(Etiq der), F(Val der)
-  // Suma total = 102.5 -> ocupa todo el ancho de la hoja sin partirse
   colWidths: [16.5, 21.5, 2.0, 2.5, 18.5, 41.5],
-
-  // 12 filas por recibo (48 filas = 1 hoja de 4 recibos)
-  // Carta: 184 pt x 4 = 736 pt (cabe en 756 pt útiles de Carta con margen 0.2")
   rowHeightsCarta: [6, 15, 15, 14, 18, 18, 18, 17, 17, 18, 18, 10],
-
-  // A4: 196 pt x 4 = 784 pt (cabe en 806 pt útiles de A4 con margen 0.2")
   rowHeightsA4: [7, 16, 16, 15, 19, 19, 19, 18, 18, 19, 19, 11],
 };
 
-// Orden intercalado por hoja para facilitar el corte en bloque
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const ORDEN_HOJAS = [
   [0, 3, 6, 9],   // Hoja 1: Ene, Abr, Jul, Oct
@@ -29,7 +21,7 @@ const ORDEN_HOJAS = [
 ];
 
 // ============================================================================
-// 3. ESTADO GLOBAL Y REFERENCIAS DEL DOM
+// 3. ESTADO GLOBAL Y REFERENCIAS DOM
 // ============================================================================
 let db = null;
 
@@ -44,15 +36,16 @@ const state = {
     digitos: 5,
     anio_base: 2026,
   },
-  participantes: [],          // Todos los participantes activos (orden A-Z)
-  historialCompleto: [],      // Todos los registros de asignaciones_anuales
-  asignacionesAnioActual: [], // Plan calculado o cargado para el año seleccionado
-  anioActualGuardado: false,
+  todosParticipantes: [],     // Activos + inactivos ordenados por orden (1..24)
+  participantesActivos: [],   // Solo activos ordenados
+  historialCompleto: [],      // Filas de asignaciones_anuales
+  asignacionesAnioActual: [], // Plan calculado o cargado para el año en Recibos
+  contableAnio: 2026,
+  contableMapa: new Map(),    // key: `${participante_id}-${mes}` -> boolean
 };
 
 const dom = {
   dbStatus: document.getElementById('dbStatus'),
-  configAlert: document.getElementById('configAlert'),
   yearStateBadge: document.getElementById('yearStateBadge'),
   inputAnio: document.getElementById('inputAnio'),
   selectPapel: document.getElementById('selectPapel'),
@@ -62,6 +55,32 @@ const dom = {
   btnGuardarYExportar: document.getElementById('btnGuardarYExportar'),
   btnSoloGuardar: document.getElementById('btnSoloGuardar'),
   btnSoloExportar: document.getElementById('btnSoloExportar'),
+  selectPreviewPersona: document.getElementById('selectPreviewPersona'),
+  btnExportarPreview: document.getElementById('btnExportarPreview'),
+  previewContainer: document.getElementById('previewContainer'),
+
+  contableTitulo: document.getElementById('contableTitulo'),
+  inputAnioContable: document.getElementById('inputAnioContable'),
+  statEntregados: document.getElementById('statEntregados'),
+  statPendientes: document.getElementById('statPendientes'),
+  statRecaudo: document.getElementById('statRecaudo'),
+  btnExcelContableBlanco: document.getElementById('btnExcelContableBlanco'),
+  btnExcelContableMarcas: document.getElementById('btnExcelContableMarcas'),
+  tbodyContable: document.getElementById('tbodyContable'),
+  tfootContable: document.getElementById('tfootContable'),
+
+  filtroAnioListado: document.getElementById('filtroAnioListado'),
+  btnExportarAnioListado: document.getElementById('btnExportarAnioListado'),
+  btnRecargarListado: document.getElementById('btnRecargarListado'),
+  tbodyHistorial: document.getElementById('tbodyHistorial'),
+
+  countParticipantes: document.getElementById('countParticipantes'),
+  formAgregarParticipante: document.getElementById('formAgregarParticipante'),
+  inputNuevoNombre: document.getElementById('inputNuevoNombre'),
+  inputBuscarParticipante: document.getElementById('inputBuscarParticipante'),
+  chkMostrarInactivos: document.getElementById('chkMostrarInactivos'),
+  thAnioActual: document.getElementById('thAnioActual'),
+  tbodyParticipantes: document.getElementById('tbodyParticipantes'),
 
   cfgEntidad1: document.getElementById('cfgEntidad1'),
   cfgEntidad2: document.getElementById('cfgEntidad2'),
@@ -72,20 +91,6 @@ const dom = {
   cfgPagadoA: document.getElementById('cfgPagadoA'),
   btnGuardarConfig: document.getElementById('btnGuardarConfig'),
 
-  countParticipantes: document.getElementById('countParticipantes'),
-  formAgregarParticipante: document.getElementById('formAgregarParticipante'),
-  inputNuevoNombre: document.getElementById('inputNuevoNombre'),
-  inputBuscarParticipante: document.getElementById('inputBuscarParticipante'),
-  thAnioActual: document.getElementById('thAnioActual'),
-  tbodyParticipantes: document.getElementById('tbodyParticipantes'),
-
-  filtroAnioListado: document.getElementById('filtroAnioListado'),
-  btnRecargarListado: document.getElementById('btnRecargarListado'),
-  tbodyHistorial: document.getElementById('tbodyHistorial'),
-
-  selectPreviewPersona: document.getElementById('selectPreviewPersona'),
-  btnExportarPreview: document.getElementById('btnExportarPreview'),
-  previewContainer: document.getElementById('previewContainer'),
   toast: document.getElementById('toast'),
 };
 
@@ -112,52 +117,61 @@ function sanitizeFileName(text) {
     .replace(/^_+|_+$/g, '');
 }
 
+function parseValorNumerico(texto) {
+  const digits = String(texto || '').replace(/[^\d]/g, '');
+  return digits ? parseInt(digits, 10) : 0;
+}
+
+function formatCOP(valor) {
+  return '$ ' + Number(valor || 0).toLocaleString('es-CO');
+}
+
 let toastTimer = null;
 function showToast(msg, type = 'info') {
   dom.toast.textContent = msg;
   dom.toast.className = `toast ${type}`;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    dom.toast.classList.add('hidden');
-  }, 3500);
+  toastTimer = setTimeout(() => dom.toast.classList.add('hidden'), 3500);
 }
 
 // ============================================================================
-// 5. CONEXIÓN Y CARGA DESDE SUPABASE
+// 5. NAVEGACIÓN ENTRE PESTAÑAS
 // ============================================================================
-function initSupabase() {
-  if (
-    !SUPABASE_URL ||
-    SUPABASE_URL.includes('TU-PROYECTO') ||
-    !SUPABASE_ANON_KEY ||
-    SUPABASE_ANON_KEY.includes('TU-ANON-KEY')
-  ) {
-    dom.dbStatus.textContent = 'Sin credenciales';
-    dom.dbStatus.className = 'badge badge-error';
-    dom.configAlert.classList.remove('hidden');
-    return false;
-  }
-
-  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  return true;
+function activarVista(viewId) {
+  document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+  document.querySelectorAll('.nav-pill, .top-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.view === viewId);
+  });
+  const target = document.getElementById(viewId);
+  if (target) target.classList.add('active');
 }
 
+document.querySelectorAll('.nav-pill, .top-btn').forEach((btn) => {
+  btn.addEventListener('click', () => activarVista(btn.dataset.view));
+});
+
+// ============================================================================
+// 6. SUPABASE: CARGA GENERAL
+// ============================================================================
 async function cargarTodoDesdeSupabase() {
   if (!db) return;
 
   try {
     dom.dbStatus.textContent = 'Cargando...';
-    dom.dbStatus.className = 'badge badge-warn';
+    dom.dbStatus.className = 'status-pill status-warn';
 
     const [resConfig, resPart, resHist] = await Promise.all([
       db.from('configuracion').select('*').eq('id', 1).maybeSingle(),
-      db.from('participantes').select('*').eq('activo', true).order('nombre', { ascending: true }),
       db
         .from('participantes')
         .select('*')
-        .eq('activo', true)
         .order('orden', { ascending: true, nullsFirst: false })
         .order('id', { ascending: true }),
+      db
+        .from('asignaciones_anuales')
+        .select('id, participante_id, anio, numero_inicio, numero_fin, creado_en, participantes(nombre)')
+        .order('anio', { ascending: false })
+        .order('numero_inicio', { ascending: true }),
     ]);
 
     if (resConfig.error) throw resConfig.error;
@@ -168,52 +182,60 @@ async function cargarTodoDesdeSupabase() {
       state.config = { ...state.config, ...resConfig.data };
     }
 
-    // Respetar el orden numérico definido en Supabase (1 al 24)
-    state.participantes = (resPart.data || []).sort(
+    state.todosParticipantes = (resPart.data || []).sort(
       (a, b) => (a.orden ?? 9999) - (b.orden ?? 9999) || a.id - b.id
     );
+    state.participantesActivos = state.todosParticipantes.filter((p) => p.activo);
+
+    state.historialCompleto = (resHist.data || []).map((row) => ({
+      id: row.id,
+      participante_id: row.participante_id,
+      nombre: row.participantes?.nombre || '(Sin nombre)',
+      anio: row.anio,
+      numero_inicio: row.numero_inicio,
+      numero_fin: row.numero_fin,
+    }));
 
     dom.dbStatus.textContent = 'Supabase conectado';
-    dom.dbStatus.className = 'badge badge-ok';
+    dom.dbStatus.className = 'status-pill status-ok';
 
     rellenarFormularioConfig();
     recalcularAnioSeleccionado();
     renderFiltroAnios();
     renderTablaHistorial();
+    await cargarRegistroContable(parseInt(dom.inputAnioContable.value, 10) || 2026);
   } catch (err) {
     console.error(err);
-    dom.dbStatus.textContent = 'Error de conexión';
-    dom.dbStatus.className = 'badge badge-error';
+    dom.dbStatus.textContent = 'Error Supabase';
+    dom.dbStatus.className = 'status-pill status-error';
     showToast(`Error Supabase: ${err.message}`, 'error');
   }
 }
 
 // ============================================================================
-// 6. CÁLCULO DE NUMERACIÓN POR AÑO
+// 7. CÁLCULO DE NUMERACIÓN ANUAL (CONTIUACIÓN AUTOMÁTICA ENTRE AÑOS)
 // ============================================================================
 function recalcularAnioSeleccionado() {
-  const anio = parseInt(dom.inputAnio.value, 10) || 2027;
+  const anio = parseInt(dom.inputAnio.value, 10) || 2026;
   dom.thAnioActual.textContent = anio;
 
   const guardadosAnio = state.historialCompleto.filter((h) => h.anio === anio);
   const mapaGuardados = new Map(guardadosAnio.map((h) => [h.participante_id, h]));
 
-  const participantes = state.participantes;
+  const participantes = state.participantesActivos;
   const cantidad = participantes.length;
 
-  // Determinar número inicial si el año aún no está guardado
   let siguienteLibre = 1;
   if (guardadosAnio.length > 0) {
     siguienteLibre = Math.max(...guardadosAnio.map((g) => g.numero_fin)) + 1;
   } else if (anio === state.config.anio_base) {
     siguienteLibre = 1;
   } else {
-    // Si existe el año anterior guardado en Supabase, continuar justo en el siguiente número
-    const anioAnterior = state.historialCompleto.filter((h) => h.anio === anio - 1);
-    if (anioAnterior.length > 0) {
-      siguienteLibre = Math.max(...anioAnterior.map((g) => g.numero_fin)) + 1;
+    // Continuar desde el último número guardado de años anteriores
+    const anteriores = state.historialCompleto.filter((h) => h.anio < anio);
+    if (anteriores.length > 0) {
+      siguienteLibre = Math.max(...anteriores.map((g) => g.numero_fin)) + 1;
     } else {
-      // Fórmula directa: (anio - 2026) * (12 * cantidad) + 1
       const diff = Math.max(0, anio - state.config.anio_base);
       siguienteLibre = diff * (cantidad * 12) + 1;
     }
@@ -250,9 +272,7 @@ function recalcularAnioSeleccionado() {
   }
 
   state.asignacionesAnioActual = resultado;
-  state.anioActualGuardado = todosGuardados;
 
-  // Actualizar resumen visual
   dom.statParticipantes.textContent = cantidad;
   dom.countParticipantes.textContent = `${cantidad} activos`;
   dom.statHojas.textContent = `${cantidad * 3} hojas`;
@@ -267,13 +287,13 @@ function recalcularAnioSeleccionado() {
 
   if (todosGuardados) {
     dom.yearStateBadge.textContent = `Año ${anio} guardado`;
-    dom.yearStateBadge.className = 'badge badge-ok';
+    dom.yearStateBadge.className = 'status-pill status-ok';
   } else if (guardadosAnio.length > 0) {
     dom.yearStateBadge.textContent = `Año ${anio} parcial`;
-    dom.yearStateBadge.className = 'badge badge-warn';
+    dom.yearStateBadge.className = 'status-pill status-warn';
   } else {
     dom.yearStateBadge.textContent = `Año ${anio} pendiente`;
-    dom.yearStateBadge.className = 'badge badge-neutral';
+    dom.yearStateBadge.className = 'status-pill status-neutral';
   }
 
   renderTablaParticipantes();
@@ -282,16 +302,155 @@ function recalcularAnioSeleccionado() {
 }
 
 // ============================================================================
-// 7. ACCIONES CRUD CON SUPABASE
+// 8. REGISTRO CONTABLE (CONTADOR DE RECIBOS ENTREGADOS)
 // ============================================================================
-async function guardarAsignacionesAnioActual() {
-  if (!db) {
-    showToast('Configura Supabase en leon.js primero.', 'error');
-    return false;
+function obtenerParticipantesContable(anio) {
+  // Si el año tiene asignaciones guardadas, respetar exactamente los participantes de ese año
+  const guardados = state.historialCompleto
+    .filter((h) => h.anio === anio)
+    .sort((a, b) => a.numero_inicio - b.numero_inicio);
+
+  if (guardados.length > 0) {
+    return guardados.map((g, idx) => ({
+      orden: idx + 1,
+      id: g.participante_id,
+      nombre: g.nombre,
+    }));
   }
 
+  return state.participantesActivos.map((p, idx) => ({
+    orden: p.orden ?? idx + 1,
+    id: p.id,
+    nombre: p.nombre,
+  }));
+}
+
+async function cargarRegistroContable(anio) {
+  if (!db) return;
+  state.contableAnio = anio;
+  dom.contableTitulo.textContent = `Registro Contable de Agualeón ${anio}`;
+
+  const { data, error } = await db
+    .from('registro_contable')
+    .select('participante_id, mes, entregado')
+    .eq('anio', anio);
+
+  if (error) {
+    console.error(error);
+    showToast(`Falta tabla registro_contable en Supabase. Ejecuta el SQL.`, 'error');
+    state.contableMapa = new Map();
+    renderTablaContable();
+    return;
+  }
+
+  state.contableMapa = new Map();
+  (data || []).forEach((row) => {
+    if (row.entregado) {
+      state.contableMapa.set(`${row.participante_id}-${row.mes}`, true);
+    }
+  });
+
+  renderTablaContable();
+}
+
+function renderTablaContable() {
+  const anio = state.contableAnio;
+  const lista = obtenerParticipantesContable(anio);
+  const totalesMes = new Array(12).fill(0);
+  let totalEntregados = 0;
+
+  if (lista.length === 0) {
+    dom.tbodyContable.innerHTML =
+      '<tr><td colspan="15" style="color:#94a3b8;padding:18px;">No hay participantes cargados.</td></tr>';
+    dom.tfootContable.innerHTML = '';
+    return;
+  }
+
+  dom.tbodyContable.innerHTML = lista
+    .map((p, idx) => {
+      let totalPersona = 0;
+      const celdasMeses = MESES.map((_, mIdx) => {
+        const mesNum = mIdx + 1;
+        const checked = state.contableMapa.get(`${p.id}-${mesNum}`) === true;
+        if (checked) {
+          totalPersona++;
+          totalesMes[mIdx]++;
+          totalEntregados++;
+        }
+        return `<td class="cell-check ${checked ? 'checked' : ''}" data-pid="${p.id}" data-mes="${mesNum}">${checked ? '✓' : ''}</td>`;
+      }).join('');
+
+      return `
+        <tr>
+          <td class="col-num">${idx + 1}</td>
+          <td class="col-name">${escapeHtml(p.nombre)}</td>
+          ${celdasMeses}
+          <td class="col-total">${totalPersona}/12</td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  dom.tfootContable.innerHTML = `
+    <tr>
+      <td class="col-num"></td>
+      <td class="col-name">Todos</td>
+      ${totalesMes.map((t) => `<td>${t}</td>`).join('')}
+      <td>${totalEntregados}</td>
+    </tr>
+  `;
+
+  const totalPosibles = lista.length * 12;
+  const valorUnitario = parseValorNumerico(state.config.valor_numero);
+  dom.statEntregados.textContent = `${totalEntregados} / ${totalPosibles}`;
+  dom.statPendientes.textContent = `${totalPosibles - totalEntregados}`;
+  dom.statRecaudo.textContent = formatCOP(totalEntregados * valorUnitario);
+}
+
+dom.tbodyContable.addEventListener('click', async (e) => {
+  const cell = e.target.closest('.cell-check');
+  if (!cell || !db) return;
+
+  const pid = Number(cell.dataset.pid);
+  const mes = Number(cell.dataset.mes);
+  const anio = state.contableAnio;
+  const key = `${pid}-${mes}`;
+  const nuevoValor = !(state.contableMapa.get(key) === true);
+
+  // Actualización optimista inmediata
+  if (nuevoValor) state.contableMapa.set(key, true);
+  else state.contableMapa.delete(key);
+  renderTablaContable();
+
+  const { error } = await db
+    .from('registro_contable')
+    .upsert(
+      {
+        participante_id: pid,
+        anio,
+        mes,
+        entregado: nuevoValor,
+        actualizado_en: new Date().toISOString(),
+      },
+      { onConflict: 'participante_id,anio,mes' }
+    );
+
+  if (error) {
+    // Revertir si falló
+    if (nuevoValor) state.contableMapa.delete(key);
+    else state.contableMapa.set(key, true);
+    renderTablaContable();
+    showToast(`Error al guardar marca: ${error.message}`, 'error');
+  }
+});
+
+// ============================================================================
+// 9. CRUD PARTICIPANTES, HISTORIAL Y CONFIGURACIÓN
+// ============================================================================
+async function guardarAsignacionesAnioActual() {
+  if (!db) return false;
   if (state.asignacionesAnioActual.length === 0) {
-    showToast('No hay participantes activos para guardar.', 'error');
+    showToast('No hay participantes activos.', 'error');
     return false;
   }
 
@@ -307,12 +466,11 @@ async function guardarAsignacionesAnioActual() {
     .upsert(filas, { onConflict: 'participante_id,anio' });
 
   if (error) {
-    console.error(error);
-    showToast(`Error al guardar: ${error.message}`, 'error');
+    showToast(`Error al guardar año: ${error.message}`, 'error');
     return false;
   }
 
-  showToast(`Asignaciones del año ${dom.inputAnio.value} guardadas en Supabase.`, 'success');
+  showToast(`Año ${dom.inputAnio.value} guardado en Supabase.`, 'success');
   await cargarTodoDesdeSupabase();
   return true;
 }
@@ -322,44 +480,46 @@ async function agregarParticipante(nombre) {
   const limpio = nombre.trim();
   if (!limpio) return;
 
+  const maxOrden = state.todosParticipantes.reduce((m, p) => Math.max(m, p.orden || 0), 0);
+
   const { error } = await db
     .from('participantes')
-    .upsert({ nombre: limpio, activo: true }, { onConflict: 'nombre' });
+    .upsert({ nombre: limpio, activo: true, orden: maxOrden + 1 }, { onConflict: 'nombre' });
 
   if (error) {
-    showToast(`No se pudo agregar: ${error.message}`, 'error');
+    showToast(`Error al agregar: ${error.message}`, 'error');
     return;
   }
 
   dom.inputNuevoNombre.value = '';
-  showToast(`Participante "${limpio}" agregado.`, 'success');
+  showToast(`"${limpio}" agregado.`, 'success');
   await cargarTodoDesdeSupabase();
 }
 
-async function desactivarParticipante(id, nombre) {
+window.cambiarEstadoParticipante = async function (id, nombre, activar) {
   if (!db) return;
-  if (!confirm(`¿Desactivar a "${nombre}" de futuros años? Su historial guardado se conservará.`)) {
-    return;
-  }
+  const msg = activar
+    ? `¿Reactivar a "${nombre}" para los próximos años?`
+    : `¿Desactivar a "${nombre}"? Su historial guardado se conservará.`;
+  if (!confirm(msg)) return;
 
   const { error } = await db
     .from('participantes')
-    .update({ activo: false })
+    .update({ activo: activar })
     .eq('id', id);
 
   if (error) {
-    showToast(`Error al desactivar: ${error.message}`, 'error');
+    showToast(`Error: ${error.message}`, 'error');
     return;
   }
 
-  showToast(`"${nombre}" desactivado.`, 'success');
+  showToast(`"${nombre}" ${activar ? 'reactivado' : 'desactivado'}.`, 'success');
   await cargarTodoDesdeSupabase();
-}
+};
 
 async function guardarConfiguracion() {
   if (!db) return;
-
-  const nuevaConfig = {
+  const nueva = {
     id: 1,
     entidad_l1: dom.cfgEntidad1.value.trim() || state.config.entidad_l1,
     entidad_l2: dom.cfgEntidad2.value.trim() || state.config.entidad_l2,
@@ -370,20 +530,21 @@ async function guardarConfiguracion() {
     digitos: Math.max(3, Math.min(8, parseInt(dom.cfgDigitos.value, 10) || 5)),
   };
 
-  const { error } = await db.from('configuracion').upsert(nuevaConfig);
+  const { error } = await db.from('configuracion').upsert(nueva);
   if (error) {
     showToast(`Error al guardar configuración: ${error.message}`, 'error');
     return;
   }
 
-  state.config = { ...state.config, ...nuevaConfig };
+  state.config = { ...state.config, ...nueva };
   showToast('Configuración guardada en Supabase.', 'success');
   recalcularAnioSeleccionado();
   renderTablaHistorial();
+  renderTablaContable();
 }
 
 // ============================================================================
-// 8. RENDERIZADO DE LA INTERFAZ
+// 10. RENDER DE TABLAS Y VISTA PREVIA
 // ============================================================================
 function rellenarFormularioConfig() {
   dom.cfgEntidad1.value = state.config.entidad_l1;
@@ -397,27 +558,48 @@ function rellenarFormularioConfig() {
 
 function renderTablaParticipantes() {
   const filtro = dom.inputBuscarParticipante.value.trim().toLowerCase();
-  const filas = state.asignacionesAnioActual.filter((item) =>
-    item.nombre.toLowerCase().includes(filtro)
-  );
+  const mostrarInactivos = dom.chkMostrarInactivos.checked;
+  const mapaRangos = new Map(state.asignacionesAnioActual.map((a) => [a.participante_id, a]));
 
-  if (filas.length === 0) {
+  const lista = state.todosParticipantes.filter((p) => {
+    if (!mostrarInactivos && !p.activo) return false;
+    return p.nombre.toLowerCase().includes(filtro);
+  });
+
+  if (lista.length === 0) {
     dom.tbodyParticipantes.innerHTML =
-      '<tr><td colspan="4" style="text-align:center;color:#64748b;">Sin resultados</td></tr>';
+      '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">Sin resultados</td></tr>';
     return;
   }
 
-  dom.tbodyParticipantes.innerHTML = filas
-    .map((item, idx) => {
-      const rango = `${padNumber(item.numero_inicio)}–${padNumber(item.numero_fin)}`;
+  dom.tbodyParticipantes.innerHTML = lista
+    .map((p, idx) => {
+      const asig = mapaRangos.get(p.id);
+      const rango = asig
+        ? `${padNumber(asig.numero_inicio)}–${padNumber(asig.numero_fin)}`
+        : '—';
+      const estadoBadge = p.activo
+        ? '<span class="status-pill status-ok">Activo</span>'
+        : '<span class="status-pill status-neutral">Inactivo</span>';
+      const safeName = escapeHtml(p.nombre).replaceAll("'", "\\'");
+
       return `
         <tr>
-          <td>${idx + 1}</td>
-          <td><strong>${escapeHtml(item.nombre)}</strong></td>
+          <td>${p.orden ?? idx + 1}</td>
+          <td><strong>${escapeHtml(p.nombre)}</strong></td>
+          <td>${estadoBadge}</td>
           <td class="mono">${rango}</td>
           <td class="text-right">
-            <button class="btn btn-outline btn-sm" onclick="exportarIndividualPorId(${item.participante_id})">Excel</button>
-            <button class="btn btn-danger-ghost" onclick="desactivarParticipante(${item.participante_id}, '${escapeHtml(item.nombre).replaceAll("'", "\\'")}')">Quitar</button>
+            ${
+              asig
+                ? `<button class="btn btn-dark btn-sm" onclick="exportarIndividualPorId(${p.id})">Excel</button>`
+                : ''
+            }
+            ${
+              p.activo
+                ? `<button class="btn btn-danger-ghost" onclick="cambiarEstadoParticipante(${p.id}, '${safeName}', false)">Quitar</button>`
+                : `<button class="btn btn-green btn-sm" onclick="cambiarEstadoParticipante(${p.id}, '${safeName}', true)">Reactivar</button>`
+            }
           </td>
         </tr>
       `;
@@ -447,7 +629,7 @@ function renderTablaHistorial() {
 
   if (lista.length === 0) {
     dom.tbodyHistorial.innerHTML =
-      '<tr><td colspan="6" style="text-align:center;color:#64748b;">Todavía no hay asignaciones guardadas en Supabase.</td></tr>';
+      '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:18px;">Aún no hay asignaciones guardadas en Supabase.</td></tr>';
     return;
   }
 
@@ -462,7 +644,7 @@ function renderTablaHistorial() {
           <td class="mono">${padNumber(item.numero_fin)}</td>
           <td>${total}</td>
           <td class="text-right">
-            <button class="btn btn-outline btn-sm" onclick="exportarDesdeHistorial(${item.id})">Excel</button>
+            <button class="btn btn-dark btn-sm" onclick="exportarDesdeHistorial(${item.id})">Excel</button>
           </td>
         </tr>
       `;
@@ -471,16 +653,13 @@ function renderTablaHistorial() {
 }
 
 function renderSelectorPreview() {
-  const seleccionadoPrevio = dom.selectPreviewPersona.value;
+  const prev = dom.selectPreviewPersona.value;
   dom.selectPreviewPersona.innerHTML = state.asignacionesAnioActual
-    .map((item) => `<option value="${item.participante_id}">${escapeHtml(item.nombre)}</option>`)
+    .map((i) => `<option value="${i.participante_id}">${escapeHtml(i.nombre)}</option>`)
     .join('');
 
-  if (
-    seleccionadoPrevio &&
-    state.asignacionesAnioActual.some((i) => String(i.participante_id) === String(seleccionadoPrevio))
-  ) {
-    dom.selectPreviewPersona.value = seleccionadoPrevio;
+  if (prev && state.asignacionesAnioActual.some((i) => String(i.participante_id) === String(prev))) {
+    dom.selectPreviewPersona.value = prev;
   }
 }
 
@@ -491,7 +670,7 @@ function renderVistaPrevia() {
     state.asignacionesAnioActual[0];
 
   if (!item) {
-    dom.previewContainer.innerHTML = '<p style="color:#475569;">No hay datos para previsualizar.</p>';
+    dom.previewContainer.innerHTML = '<p class="muted">No hay participantes activos para previsualizar.</p>';
     return;
   }
 
@@ -542,9 +721,25 @@ function renderVistaPrevia() {
 }
 
 // ============================================================================
-// 9. EXPORTACIÓN A EXCEL (.xlsx) — 4 RECIBOS EXACTOS POR HOJA
+// 11. EXPORTAR EXCEL 1: RECIBOS (4 EXACTOS POR HOJA + FUENTES GRANDES)
 // ============================================================================
-async function exportarExcel(asignaciones, nombreArchivo) {
+async function descargarWorkbook(workbook, nombreArchivo) {
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${nombreArchivo}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast(`Descargado: ${nombreArchivo}.xlsx`, 'success');
+}
+
+async function exportarExcelRecibos(asignaciones, nombreArchivo) {
   if (!asignaciones || asignaciones.length === 0) {
     showToast('No hay recibos para exportar.', 'error');
     return;
@@ -567,37 +762,27 @@ async function exportarExcel(asignaciones, nombreArchivo) {
   const ws = workbook.addWorksheet('Hoja 1', {
     views: [{ showGridLines: false }],
     pageSetup: {
-      paperSize: esA4 ? 9 : 1, // 1 = Carta, 9 = A4
+      paperSize: esA4 ? 9 : 1,
       orientation: 'portrait',
       fitToPage: true,
       fitToWidth: 1,
-      fitToHeight: 0, // 0 = automático vertical, respeta cada salto manual
+      fitToHeight: 0,
       horizontalCentered: true,
       verticalCentered: false,
-      margins: {
-        left: 0.2,
-        right: 0.2,
-        top: 0.2,
-        bottom: 0.2,
-        header: 0,
-        footer: 0,
-      },
+      margins: { left: 0.2, right: 0.2, top: 0.2, bottom: 0.2, header: 0, footer: 0 },
     },
   });
 
-  // Anchos exactos de las 6 columnas (A..F)
   EXCEL_LAYOUT.colWidths.forEach((width, i) => {
     ws.getColumn(i + 1).width = width;
   });
 
-  // Aplanar todos los recibos en orden de impresión: persona -> hoja 1,2,3 -> 4 meses
   const recibos = [];
   for (const item of asignaciones) {
     for (const mesesHoja of ORDEN_HOJAS) {
       for (const mesIdx of mesesHoja) {
         recibos.push({
           usuario: item.nombre,
-          anio: item.anio,
           numero: padNumber(item.numero_inicio + mesIdx),
           concepto: `Mes de ${MESES[mesIdx]} de ${item.anio}`,
         });
@@ -610,14 +795,13 @@ async function exportarExcel(asignaciones, nombreArchivo) {
   recibos.forEach((rec, index) => {
     const baseRow = currentRow;
 
-    // 1. Alturas de las 12 filas y línea punteada vertical en Col C (col 3)
     for (let i = 0; i < 12; i++) {
       const r = baseRow + i;
       ws.getRow(r).height = rowHeights[i];
       ws.getCell(r, 3).border = { ...dottedRight };
     }
 
-    // 2. ENCABEZADO TALONARIO IZQUIERDO (A:C)
+    // Encabezado izquierdo (A:C)
     ws.mergeCells(baseRow + 1, 1, baseRow + 1, 3);
     const lTit1 = ws.getCell(baseRow + 1, 1);
     lTit1.value = cfg.entidad_l1;
@@ -636,7 +820,7 @@ async function exportarExcel(asignaciones, nombreArchivo) {
     lNit.font = { name: fontName, size: 10, color: black };
     lNit.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
 
-    // 3. CAMPOS TALONARIO IZQUIERDO (A y B)
+    // Campos izquierdo (A y B)
     const setLeft = (offset, label, value) => {
       const r = baseRow + offset;
       const lbl = ws.getCell(r, 1);
@@ -655,7 +839,6 @@ async function exportarExcel(asignaciones, nombreArchivo) {
     setLeft(5, 'Fecha:', '');
     setLeft(6, 'Usuario', rec.usuario);
 
-    // Valor izquierdo en dos líneas (filas +7 y +8)
     ws.mergeCells(baseRow + 7, 1, baseRow + 8, 1);
     const lValorLbl = ws.getCell(baseRow + 7, 1);
     lValorLbl.value = 'Valor:';
@@ -677,7 +860,7 @@ async function exportarExcel(asignaciones, nombreArchivo) {
     setLeft(9, 'Concepto:', rec.concepto);
     setLeft(10, 'Pagado a:', cfg.pagado_a);
 
-    // 4. ENCABEZADO RECIBO PRINCIPAL DERECHO (D:F)
+    // Encabezado derecho (D:F)
     ws.mergeCells(baseRow + 1, 4, baseRow + 1, 6);
     const rTit1 = ws.getCell(baseRow + 1, 4);
     rTit1.value = cfg.entidad_l1;
@@ -696,7 +879,7 @@ async function exportarExcel(asignaciones, nombreArchivo) {
     rNit.font = { name: fontName, size: 11.5, color: black };
     rNit.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
 
-    // 5. CAMPOS RECIBO PRINCIPAL DERECHO (E y F)
+    // Campos derecho (E y F)
     const setRight = (offset, label, value) => {
       const r = baseRow + offset;
       const lbl = ws.getCell(r, 5);
@@ -715,7 +898,6 @@ async function exportarExcel(asignaciones, nombreArchivo) {
     setRight(5, 'Fecha:', '');
     setRight(6, 'Usuario', rec.usuario);
 
-    // Valor derecho combinado verticalmente (E+7:E+8 y F+7:F+8)
     ws.mergeCells(baseRow + 7, 5, baseRow + 8, 5);
     const rValorLbl = ws.getCell(baseRow + 7, 5);
     rValorLbl.value = 'Valor:';
@@ -731,72 +913,16 @@ async function exportarExcel(asignaciones, nombreArchivo) {
 
     setRight(9, 'Concepto:', rec.concepto);
     setRight(10, 'Pagado a:', cfg.pagado_a);
-    // 4. ENCABEZADO RECIBO PRINCIPAL DERECHO (D:F)
-    ws.mergeCells(baseRow + 1, 4, baseRow + 1, 6);
-    const rTit1 = ws.getCell(baseRow + 1, 4);
-    rTit1.value = cfg.entidad_l1;
-    rTit1.font = { name: fontName, size: 11.5, bold: true, color: black };
-    rTit1.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
 
-    ws.mergeCells(baseRow + 2, 4, baseRow + 2, 6);
-    const rTit2 = ws.getCell(baseRow + 2, 4);
-    rTit2.value = cfg.entidad_l2;
-    rTit2.font = { name: fontName, size: 11.5, bold: true, color: black };
-    rTit2.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
-
-    ws.mergeCells(baseRow + 3, 4, baseRow + 3, 6);
-    const rNit = ws.getCell(baseRow + 3, 4);
-    rNit.value = cfg.nit;
-    rNit.font = { name: fontName, size: 10.5, color: black };
-    rNit.alignment = { horizontal: 'center', vertical: 'middle', shrinkToFit: true };
-
-    // 5. CAMPOS RECIBO PRINCIPAL DERECHO (E y F)
-    const setRight = (offset, label, value) => {
-      const r = baseRow + offset;
-      const lbl = ws.getCell(r, 5);
-      lbl.value = label;
-      lbl.font = { name: fontName, size: 11, color: black };
-      lbl.alignment = { horizontal: 'left', vertical: 'bottom' };
-
-      const val = ws.getCell(r, 6);
-      val.value = value;
-      val.font = { name: fontName, size: 11, color: black };
-      val.alignment = { horizontal: 'left', vertical: 'bottom', shrinkToFit: true };
-      val.border = { ...thinBottom };
-    };
-
-    setRight(4, 'Número de Recibo', rec.numero);
-    setRight(5, 'Fecha:', '');
-    setRight(6, 'Usuario', rec.usuario);
-
-    // Valor derecho combinado verticalmente (E+7:E+8 y F+7:F+8)
-    ws.mergeCells(baseRow + 7, 5, baseRow + 8, 5);
-    const rValorLbl = ws.getCell(baseRow + 7, 5);
-    rValorLbl.value = 'Valor:';
-    rValorLbl.font = { name: fontName, size: 11, color: black };
-    rValorLbl.alignment = { horizontal: 'left', vertical: 'bottom' };
-
-    ws.mergeCells(baseRow + 7, 6, baseRow + 8, 6);
-    const rValorVal = ws.getCell(baseRow + 7, 6);
-    rValorVal.value = valorCombinado;
-    rValorVal.font = { name: fontName, size: 11, color: black };
-    rValorVal.alignment = { horizontal: 'left', vertical: 'bottom', shrinkToFit: true };
-    ws.getCell(baseRow + 8, 6).border = { ...thinBottom };
-
-    setRight(9, 'Concepto:', rec.concepto);
-    setRight(10, 'Pagado a:', cfg.pagado_a);
-
-    // 6. LÍNEA HORIZONTAL PUNTEADA DE CORTE (Fila +11, cols A:F)
+    // Corte horizontal inferior
     const cutRow = baseRow + 11;
     for (let col = 1; col <= 6; col++) {
       ws.getCell(cutRow, col).border =
         col === 3 ? { ...dottedRight, ...dottedBottom } : { ...dottedBottom };
     }
 
-    // 7. SALTO DE PÁGINA MANUAL EXACTO CADA 4 RECIBOS
-    const esFinDeHoja = (index + 1) % 4 === 0;
-    const esUltimoRecibo = index === recibos.length - 1;
-    if (esFinDeHoja && !esUltimoRecibo) {
+    // Salto de página exacto cada 4 recibos
+    if ((index + 1) % 4 === 0 && index < recibos.length - 1) {
       ws.getRow(cutRow).addPageBreak();
     }
 
@@ -804,50 +930,161 @@ async function exportarExcel(asignaciones, nombreArchivo) {
   });
 
   ws.pageSetup.printArea = `A1:F${currentRow - 1}`;
-
-  const buffer = await workbook.xlsx.writeBuffer();
-  const blob = new Blob([buffer], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  });
-
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${nombreArchivo}.xlsx`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-
-  showToast(`Excel descargado: ${nombreArchivo}.xlsx`, 'success');
+  await descargarWorkbook(workbook, nombreArchivo);
 }
 
-// Funciones globales para botones dentro de tablas
+// ============================================================================
+// 12. EXPORTAR EXCEL 2: PLANILLA REGISTRO CONTABLE (HORIZONTAL, 1 HOJA)
+// ============================================================================
+async function exportarExcelContable(conMarcas) {
+  const anio = state.contableAnio;
+  const lista = obtenerParticipantesContable(anio);
+  if (lista.length === 0) {
+    showToast('No hay participantes para la planilla.', 'error');
+    return;
+  }
+
+  const fontName = 'Times New Roman';
+  const black = { argb: 'FF000000' };
+  const allThin = {
+    top: { style: 'thin', color: black },
+    bottom: { style: 'thin', color: black },
+    left: { style: 'thin', color: black },
+    right: { style: 'thin', color: black },
+  };
+
+  const workbook = new ExcelJS.Workbook();
+  const ws = workbook.addWorksheet(`Registro ${anio}`, {
+    views: [{ showGridLines: false }],
+    pageSetup: {
+      paperSize: dom.selectPapel.value === 'a4' ? 9 : 1,
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 1,
+      horizontalCentered: true,
+      verticalCentered: true,
+      margins: { left: 0.25, right: 0.25, top: 0.25, bottom: 0.25, header: 0, footer: 0 },
+    },
+  });
+
+  // 14 columnas: A(#), B(Nombre), C..N (Ene..Dic)
+  const widths = [5, 28, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5];
+  widths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
+
+  // Título superior
+  ws.mergeCells(1, 1, 1, 14);
+  ws.getRow(1).height = 36;
+  const titleCell = ws.getCell(1, 1);
+  titleCell.value = `REGISTRO CONTABLE DE AGUALEON ${anio}`;
+  titleCell.font = { name: fontName, size: 22, bold: true, color: black };
+  titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+  for (let c = 1; c <= 14; c++) ws.getCell(1, c).border = allThin;
+
+  // Encabezado de columnas
+  ws.getRow(2).height = 24;
+  ws.mergeCells(2, 1, 2, 2);
+  const hdrName = ws.getCell(2, 1);
+  hdrName.value = 'Nombre';
+  hdrName.font = { name: fontName, size: 13, bold: true, color: black };
+  hdrName.alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getCell(2, 1).border = allThin;
+  ws.getCell(2, 2).border = allThin;
+
+  MESES.forEach((mes, i) => {
+    const cell = ws.getCell(2, 3 + i);
+    cell.value = mes;
+    cell.font = { name: fontName, size: 12, bold: true, color: black };
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.border = allThin;
+  });
+
+  // Filas de participantes
+  const totalesMes = new Array(12).fill(0);
+  lista.forEach((p, idx) => {
+    const r = 3 + idx;
+    ws.getRow(r).height = 20;
+
+    const cNum = ws.getCell(r, 1);
+    cNum.value = idx + 1;
+    cNum.font = { name: fontName, size: 11.5, color: black };
+    cNum.alignment = { horizontal: 'center', vertical: 'middle' };
+    cNum.border = allThin;
+
+    const cNom = ws.getCell(r, 2);
+    cNom.value = p.nombre;
+    cNom.font = { name: fontName, size: 12, color: black };
+    cNom.alignment = { horizontal: 'left', vertical: 'middle' };
+    cNom.border = allThin;
+
+    for (let m = 0; m < 12; m++) {
+      const cMes = ws.getCell(r, 3 + m);
+      const marcado = conMarcas && state.contableMapa.get(`${p.id}-${m + 1}`) === true;
+      if (marcado) totalesMes[m]++;
+      cMes.value = marcado ? '✓' : '';
+      cMes.font = { name: fontName, size: 12, bold: true, color: black };
+      cMes.alignment = { horizontal: 'center', vertical: 'middle' };
+      cMes.border = allThin;
+    }
+  });
+
+  // Fila final: Todos
+  const lastRow = 3 + lista.length;
+  ws.getRow(lastRow).height = 22;
+  ws.mergeCells(lastRow, 1, lastRow, 2);
+  const cTodos = ws.getCell(lastRow, 1);
+  cTodos.value = 'Todos';
+  cTodos.font = { name: fontName, size: 12, bold: true, color: black };
+  cTodos.alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getCell(lastRow, 1).border = allThin;
+  ws.getCell(lastRow, 2).border = allThin;
+
+  for (let m = 0; m < 12; m++) {
+    const cell = ws.getCell(lastRow, 3 + m);
+    cell.value = conMarcas ? totalesMes[m] : '';
+    cell.font = { name: fontName, size: 11.5, bold: true, color: black };
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.border = allThin;
+  }
+
+  ws.pageSetup.printArea = `A1:N${lastRow}`;
+  const sufijo = conMarcas ? 'Con_Marcas' : 'En_Blanco';
+  await descargarWorkbook(workbook, `Registro_Contable_Agualeon_${anio}_${sufijo}`);
+}
+
+// Funciones globales para botones en tablas
 window.exportarIndividualPorId = async function (participanteId) {
   const item = state.asignacionesAnioActual.find((i) => i.participante_id === participanteId);
   if (!item) return;
   const nombre = `Recibos_${sanitizeFileName(item.nombre)}_${item.anio}_${padNumber(item.numero_inicio)}-${padNumber(item.numero_fin)}`;
-  await exportarExcel([item], nombre);
+  await exportarExcelRecibos([item], nombre);
 };
 
 window.exportarDesdeHistorial = async function (historialId) {
   const item = state.historialCompleto.find((h) => h.id === historialId);
   if (!item) return;
   const nombre = `Recibos_${sanitizeFileName(item.nombre)}_${item.anio}_${padNumber(item.numero_inicio)}-${padNumber(item.numero_fin)}`;
-  await exportarExcel([item], nombre);
+  await exportarExcelRecibos([item], nombre);
 };
 
-window.desactivarParticipante = desactivarParticipante;
-
 // ============================================================================
-// 10. EVENTOS E INICIALIZACIÓN
+// 13. EVENTOS E INICIALIZACIÓN
 // ============================================================================
 dom.inputAnio.addEventListener('change', recalcularAnioSeleccionado);
-dom.inputBuscarParticipante.addEventListener('input', renderTablaParticipantes);
-dom.filtroAnioListado.addEventListener('change', renderTablaHistorial);
 dom.selectPreviewPersona.addEventListener('change', renderVistaPrevia);
+dom.inputBuscarParticipante.addEventListener('input', renderTablaParticipantes);
+dom.chkMostrarInactivos.addEventListener('change', renderTablaParticipantes);
+dom.filtroAnioListado.addEventListener('change', renderTablaHistorial);
 dom.btnRecargarListado.addEventListener('click', cargarTodoDesdeSupabase);
 dom.btnGuardarConfig.addEventListener('click', guardarConfiguracion);
+
+dom.inputAnioContable.addEventListener('change', () => {
+  const anio = parseInt(dom.inputAnioContable.value, 10) || 2026;
+  cargarRegistroContable(anio);
+});
+
+dom.btnExcelContableBlanco.addEventListener('click', () => exportarExcelContable(false));
+dom.btnExcelContableMarcas.addEventListener('click', () => exportarExcelContable(true));
 
 dom.formAgregarParticipante.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -863,7 +1100,7 @@ dom.btnSoloExportar.addEventListener('click', async () => {
   if (state.asignacionesAnioActual.length === 0) return;
   const minNum = padNumber(Math.min(...state.asignacionesAnioActual.map((r) => r.numero_inicio)));
   const maxNum = padNumber(Math.max(...state.asignacionesAnioActual.map((r) => r.numero_fin)));
-  await exportarExcel(state.asignacionesAnioActual, `Recibos_Agualeon_${anio}_${minNum}-${maxNum}`);
+  await exportarExcelRecibos(state.asignacionesAnioActual, `Recibos_Agualeon_${anio}_${minNum}-${maxNum}`);
 });
 
 dom.btnGuardarYExportar.addEventListener('click', async () => {
@@ -872,7 +1109,7 @@ dom.btnGuardarYExportar.addEventListener('click', async () => {
   const anio = dom.inputAnio.value;
   const minNum = padNumber(Math.min(...state.asignacionesAnioActual.map((r) => r.numero_inicio)));
   const maxNum = padNumber(Math.max(...state.asignacionesAnioActual.map((r) => r.numero_fin)));
-  await exportarExcel(state.asignacionesAnioActual, `Recibos_Agualeon_${anio}_${minNum}-${maxNum}`);
+  await exportarExcelRecibos(state.asignacionesAnioActual, `Recibos_Agualeon_${anio}_${minNum}-${maxNum}`);
 });
 
 dom.btnExportarPreview.addEventListener('click', () => {
@@ -880,25 +1117,10 @@ dom.btnExportarPreview.addEventListener('click', () => {
   if (idSel) window.exportarIndividualPorId(idSel);
 });
 
-// Cambio de pestañas
-document.querySelectorAll('.tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById(btn.dataset.tab).classList.add('active');
-  });
-});
-
-// Arranque
-if (initSupabase()) {
-  cargarTodoDesdeSupabase();
-}
-
-document.getElementById('btnExportarAnioListado')?.addEventListener('click', async () => {
+dom.btnExportarAnioListado.addEventListener('click', async () => {
   const filtro = dom.filtroAnioListado.value;
   if (filtro === 'ALL') {
-    showToast('Selecciona un año en el filtro para descargar su Excel completo.', 'error');
+    showToast('Selecciona un año específico en el filtro para exportar.', 'error');
     return;
   }
   const listaAnio = state.historialCompleto
@@ -908,5 +1130,15 @@ document.getElementById('btnExportarAnioListado')?.addEventListener('click', asy
   if (listaAnio.length === 0) return;
   const minNum = padNumber(listaAnio[0].numero_inicio);
   const maxNum = padNumber(listaAnio[listaAnio.length - 1].numero_fin);
-  await exportarExcel(listaAnio, `Recibos_Agualeon_${filtro}_${minNum}-${maxNum}`);
+  await exportarExcelRecibos(listaAnio, `Recibos_Agualeon_${filtro}_${minNum}-${maxNum}`);
 });
+
+// Arranque
+try {
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  cargarTodoDesdeSupabase();
+} catch (err) {
+  console.error(err);
+  dom.dbStatus.textContent = 'Error al iniciar';
+  dom.dbStatus.className = 'status-pill status-error';
+}

@@ -3,219 +3,308 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Recibos Agualeón — Generador y Registro</title>
+  <title>Acueducto Agualeón — Recibos y Registro Contable</title>
   <link rel="stylesheet" href="leon.css" />
-  <!-- Supabase JS v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <!-- ExcelJS para generar el archivo .xlsx -->
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <div>
-        <h1>Acueducto y Alcantarillado Agualeón</h1>
-        <p class="subtitle">Generador de talonarios en Excel y registro anual en Supabase</p>
+      <div class="brand">
+        <h1>Acueducto Agualeón</h1>
+        <span id="dbStatus" class="status-pill status-warn">Conectando...</span>
       </div>
-      <div class="status-group">
-        <span id="dbStatus" class="badge badge-warn">Conectando...</span>
+      <div class="top-actions">
+        <button class="top-btn active" data-view="view-generar">Recibos</button>
+        <button class="top-btn" data-view="view-contable">Contable</button>
+        <button class="top-btn" data-view="view-historial">Historial</button>
+        <button class="top-btn" data-view="view-participantes">Personas</button>
+        <button class="top-btn" data-view="view-config">Ajustes</button>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- Alerta si faltan las credenciales de Supabase -->
-    <div id="configAlert" class="alert hidden">
-      Falta configurar <strong>SUPABASE_URL</strong> y <strong>SUPABASE_ANON_KEY</strong> al inicio de <code>leon.js</code>.
-    </div>
+    <!-- Barra principal de navegación tipo pestañas -->
+    <nav class="tab-bar">
+      <button class="nav-pill active" data-view="view-generar">Generar Recibos</button>
+      <button class="nav-pill" data-view="view-contable">Registro Contable</button>
+      <button class="nav-pill" data-view="view-historial">Historial Anual</button>
+      <button class="nav-pill" data-view="view-participantes">Participantes</button>
+      <button class="nav-pill" data-view="view-config">Configuración</button>
+    </nav>
 
-    <div class="layout-grid">
-      <!-- COLUMNA IZQUIERDA: CONTROLES Y PARTICIPANTES -->
-      <section class="left-col">
-        <!-- Panel de generación por año -->
-        <div class="card">
-          <div class="card-header">
-            <h2>1. Generar año</h2>
-            <span id="yearStateBadge" class="badge badge-neutral">Sin cargar</span>
+    <!-- ===================================================== -->
+    <!-- PESTAÑA 1: GENERAR RECIBOS Y VISTA PREVIA             -->
+    <!-- ===================================================== -->
+    <section id="view-generar" class="view active">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>1. Generar talonarios del año</h2>
+            <p class="muted">Cada persona genera 12 recibos en 3 hojas (4 recibos por hoja: 1-4-7-10, 2-5-8-11, 3-6-9-12).</p>
           </div>
-
-          <div class="form-row">
-            <div class="field">
-              <label for="inputAnio">Año a generar</label>
-              <input type="number" id="inputAnio" min="2026" max="2100" value="2027" />
-            </div>
-            <div class="field">
-              <label for="selectPapel">Tamaño de papel</label>
-              <select id="selectPapel">
-                <option value="carta" selected>Carta (8.5 × 11")</option>
-                <option value="a4">A4 (210 × 297 mm)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="stats-grid">
-            <div class="stat-box">
-              <span class="stat-label">Participantes</span>
-              <strong id="statParticipantes">0</strong>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">Rango de recibos</span>
-              <strong id="statRango">-----</strong>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">Total hojas</span>
-              <strong id="statHojas">0</strong>
-            </div>
-          </div>
-
-          <div class="btn-stack">
-            <button id="btnGuardarYExportar" class="btn btn-primary">
-              Guardar año en Supabase y descargar Excel (Todos)
-            </button>
-            <div class="btn-row">
-              <button id="btnSoloGuardar" class="btn btn-secondary">
-                Solo guardar en Supabase
-              </button>
-              <button id="btnSoloExportar" class="btn btn-outline">
-                Solo descargar Excel
-              </button>
-            </div>
-          </div>
-          <p class="hint">
-            Cada persona genera 12 recibos en 3 hojas de 4 recibos intercalados:
-            <strong>Hoja 1</strong> (Ene, Abr, Jul, Oct), <strong>Hoja 2</strong> (Feb, May, Ago, Nov), <strong>Hoja 3</strong> (Mar, Jun, Sep, Dic).
-          </p>
+          <span id="yearStateBadge" class="status-pill status-neutral">Sin cargar</span>
         </div>
 
-        <!-- Configuración editable de la plantilla -->
-        <details class="card collapsible">
-          <summary>2. Configuración del recibo (valor, cobrador, NIT)</summary>
-          <div class="collapsible-body">
-            <div class="field">
-              <label for="cfgEntidad1">Entidad (Línea 1)</label>
-              <input type="text" id="cfgEntidad1" />
-            </div>
-            <div class="field">
-              <label for="cfgEntidad2">Entidad (Línea 2)</label>
-              <input type="text" id="cfgEntidad2" />
-            </div>
-            <div class="form-row">
-              <div class="field">
-                <label for="cfgNit">NIT</label>
-                <input type="text" id="cfgNit" />
-              </div>
-              <div class="field">
-                <label for="cfgDigitos">Dígitos recibo</label>
-                <input type="number" id="cfgDigitos" min="3" max="8" value="5" />
-              </div>
-            </div>
-            <div class="form-row">
-              <div class="field">
-                <label for="cfgValorTexto">Valor en letras</label>
-                <input type="text" id="cfgValorTexto" />
-              </div>
-              <div class="field">
-                <label for="cfgValorNumero">Valor en número</label>
-                <input type="text" id="cfgValorNumero" />
-              </div>
-            </div>
-            <div class="field">
-              <label for="cfgPagadoA">Pagado a</label>
-              <input type="text" id="cfgPagadoA" />
-            </div>
-            <button id="btnGuardarConfig" class="btn btn-secondary btn-sm">
-              Guardar configuración en Supabase
+        <div class="grid-2">
+          <div class="field">
+            <label for="inputAnio">Año a generar</label>
+            <input type="number" id="inputAnio" min="2026" max="2100" value="2026" />
+          </div>
+          <div class="field">
+            <label for="selectPapel">Tamaño de papel</label>
+            <select id="selectPapel">
+              <option value="carta" selected>Carta (8.5 × 11")</option>
+              <option value="a4">A4 (210 × 297 mm)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">Participantes activos</span>
+            <strong id="statParticipantes">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Rango de recibos</span>
+            <strong id="statRango" class="mono">-----</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Total hojas a imprimir</span>
+            <strong id="statHojas">0</strong>
+          </div>
+        </div>
+
+        <div class="actions-stack">
+          <button id="btnGuardarYExportar" class="btn btn-primary btn-lg">
+            Guardar año en Supabase y descargar Excel (Todos)
+          </button>
+          <div class="grid-2">
+            <button id="btnSoloGuardar" class="btn btn-green">
+              Solo guardar año en Supabase
+            </button>
+            <button id="btnSoloExportar" class="btn btn-dark">
+              Solo descargar Excel (Todos)
             </button>
           </div>
-        </details>
+        </div>
+      </div>
 
-        <!-- Gestión de participantes -->
-        <div class="card">
-          <div class="card-header">
-            <h2>3. Participantes (A–Z)</h2>
-            <span id="countParticipantes" class="badge badge-neutral">0 activos</span>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>2. Vista previa de recibos</h2>
+            <p class="muted">Revisa cómo saldrán las 3 hojas de cualquier participante antes de imprimir.</p>
           </div>
+          <div class="inline-controls">
+            <select id="selectPreviewPersona"></select>
+            <button id="btnExportarPreview" class="btn btn-primary btn-sm">Excel de esta persona</button>
+          </div>
+        </div>
+        <div id="previewContainer" class="preview-stack"></div>
+      </div>
+    </section>
 
-          <form id="formAgregarParticipante" class="inline-form">
-            <input type="text" id="inputNuevoNombre" placeholder="Nombre del nuevo participante..." required />
-            <button type="submit" class="btn btn-primary btn-sm">Agregar</button>
-          </form>
+    <!-- ===================================================== -->
+    <!-- PESTAÑA 2: REGISTRO CONTABLE (CONTADOR DE ENTREGADOS) -->
+    <!-- ===================================================== -->
+    <section id="view-contable" class="view">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 id="contableTitulo">Registro Contable de Agualeón 2026</h2>
+            <p class="muted">Haz clic en cualquier casilla (Ene–Dic) para marcar o desmarcar un recibo entregado. Se guarda al instante en Supabase.</p>
+          </div>
+          <div class="inline-controls">
+            <label for="inputAnioContable" class="inline-lbl">Año:</label>
+            <input type="number" id="inputAnioContable" min="2026" max="2100" value="2026" class="input-year-sm" />
+          </div>
+        </div>
 
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">Recibos entregados</span>
+            <strong id="statEntregados" class="text-green">0 / 0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Pendientes</span>
+            <strong id="statPendientes">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Recaudo estimado</span>
+            <strong id="statRecaudo" class="text-green">$ 0</strong>
+          </div>
+        </div>
+
+        <div class="toolbar-row">
+          <button id="btnExcelContableBlanco" class="btn btn-dark">
+            Descargar planilla Excel (En blanco para imprimir)
+          </button>
+          <button id="btnExcelContableMarcas" class="btn btn-primary">
+            Descargar planilla Excel (Con marcas ✓ actuales)
+          </button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="contable-table">
+            <thead>
+              <tr>
+                <th class="col-num">#</th>
+                <th class="col-name">Nombre</th>
+                <th>Ene</th>
+                <th>Feb</th>
+                <th>Mar</th>
+                <th>Abr</th>
+                <th>May</th>
+                <th>Jun</th>
+                <th>Jul</th>
+                <th>Ago</th>
+                <th>Sep</th>
+                <th>Oct</th>
+                <th>Nov</th>
+                <th>Dic</th>
+                <th class="col-total">Total</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyContable"></tbody>
+            <tfoot id="tfootContable"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- PESTAÑA 3: HISTORIAL GUARDADO EN SUPABASE             -->
+    <!-- ===================================================== -->
+    <section id="view-historial" class="view">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Historial anual guardado en Supabase</h2>
+            <p class="muted">Registro permanente de los números asignados a cada persona en cada año. Puedes volver a descargar el Excel exacto de cualquier año.</p>
+          </div>
+          <div class="inline-controls">
+            <select id="filtroAnioListado">
+              <option value="ALL">Todos los años</option>
+            </select>
+            <button id="btnExportarAnioListado" class="btn btn-primary btn-sm">Excel del año</button>
+            <button id="btnRecargarListado" class="btn btn-dark btn-sm">Actualizar</button>
+          </div>
+        </div>
+
+        <div class="table-wrap max-h-tall">
+          <table>
+            <thead>
+              <tr>
+                <th>Año</th>
+                <th>Participante</th>
+                <th>Desde</th>
+                <th>Hasta</th>
+                <th>Recibos</th>
+                <th class="text-right">Descargar</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyHistorial"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- PESTAÑA 4: PARTICIPANTES                              -->
+    <!-- ===================================================== -->
+    <section id="view-participantes" class="view">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Participantes (Orden 1–24)</h2>
+            <p class="muted">Agrega o desactiva integrantes. Los años ya guardados conservan su historial intacto y los años nuevos continúan desde el último número.</p>
+          </div>
+          <span id="countParticipantes" class="status-pill status-neutral">0 activos</span>
+        </div>
+
+        <form id="formAgregarParticipante" class="add-form">
+          <input type="text" id="inputNuevoNombre" placeholder="Nombre del nuevo participante..." required />
+          <button type="submit" class="btn btn-primary">Agregar participante</button>
+        </form>
+
+        <div class="toolbar-row between">
           <input type="search" id="inputBuscarParticipante" class="search-input" placeholder="Buscar por nombre..." />
+          <label class="checkbox-lbl">
+            <input type="checkbox" id="chkMostrarInactivos" />
+            Mostrar desactivados
+          </label>
+        </div>
 
-          <div class="table-wrap max-h-list">
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Nombre</th>
-                  <th>Rango (<span id="thAnioActual">2027</span>)</th>
-                  <th class="text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="tbodyParticipantes"></tbody>
-            </table>
+        <div class="table-wrap max-h-tall">
+          <table>
+            <thead>
+              <tr>
+                <th>Orden</th>
+                <th>Nombre</th>
+                <th>Estado</th>
+                <th>Rango (<span id="thAnioActual">2026</span>)</th>
+                <th class="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyParticipantes"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- PESTAÑA 5: CONFIGURACIÓN DEL RECIBO                   -->
+    <!-- ===================================================== -->
+    <section id="view-config" class="view">
+      <div class="card card-narrow">
+        <div class="card-head">
+          <div>
+            <h2>Configuración del recibo</h2>
+            <p class="muted">Estos datos se guardan en Supabase y se aplican a todos los recibos que generes.</p>
           </div>
         </div>
-      </section>
 
-      <!-- COLUMNA DERECHA: LISTADO HISTÓRICO Y VISTA PREVIA -->
-      <section class="right-col">
-        <div class="card">
-          <div class="tabs">
-            <button class="tab-btn active" data-tab="tabListado">Listado guardado (Supabase)</button>
-            <button class="tab-btn" data-tab="tabPreview">Vista previa de recibos</button>
+        <div class="field">
+          <label for="cfgEntidad1">Entidad (Línea 1)</label>
+          <input type="text" id="cfgEntidad1" />
+        </div>
+        <div class="field">
+          <label for="cfgEntidad2">Entidad (Línea 2)</label>
+          <input type="text" id="cfgEntidad2" />
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="cfgNit">NIT</label>
+            <input type="text" id="cfgNit" />
           </div>
-
-          <!-- TAB 1: LISTADO HISTÓRICO EN SUPABASE -->
-          <div id="tabListado" class="tab-panel active">
-            <div class="toolbar">
-              <div class="field inline-field">
-                <label for="filtroAnioListado">Filtrar año:</label>
-                <select id="filtroAnioListado">
-                  <option value="ALL">Todos los años</option>
-                </select>
-              </div>
-              <button id="btnRecargarListado" class="btn btn-outline btn-sm">Actualizar</button>
-            </div>
-            <div style="display:flex; gap:8px;">
-              <button id="btnExportarAnioListado" class="btn btn-primary btn-sm">Excel del año</button>
-              <button id="btnRecargarListado" class="btn btn-outline btn-sm">Actualizar</button>
-            </div>
-            <div class="table-wrap max-h-history">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Año</th>
-                    <th>Participante</th>
-                    <th>Desde</th>
-                    <th>Hasta</th>
-                    <th>Recibos</th>
-                    <th class="text-right">Excel</th>
-                  </tr>
-                </thead>
-                <tbody id="tbodyHistorial"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- TAB 2: VISTA PREVIA DE LAS 3 HOJAS -->
-          <div id="tabPreview" class="tab-panel">
-            <div class="toolbar">
-              <div class="field inline-field">
-                <label for="selectPreviewPersona">Ver recibos de:</label>
-                <select id="selectPreviewPersona"></select>
-              </div>
-              <button id="btnExportarPreview" class="btn btn-primary btn-sm">
-                Descargar Excel de esta persona
-              </button>
-            </div>
-
-            <div id="previewContainer" class="preview-stack"></div>
+          <div class="field">
+            <label for="cfgDigitos">Dígitos del número</label>
+            <input type="number" id="cfgDigitos" min="3" max="8" value="5" />
           </div>
         </div>
-      </section>
-    </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="cfgValorTexto">Valor en letras</label>
+            <input type="text" id="cfgValorTexto" />
+          </div>
+          <div class="field">
+            <label for="cfgValorNumero">Valor en número</label>
+            <input type="text" id="cfgValorNumero" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="cfgPagadoA">Pagado a</label>
+          <input type="text" id="cfgPagadoA" />
+        </div>
+
+        <button id="btnGuardarConfig" class="btn btn-primary btn-lg">
+          Guardar configuración en Supabase
+        </button>
+      </div>
+    </section>
   </main>
 
   <div id="toast" class="toast hidden"></div>
